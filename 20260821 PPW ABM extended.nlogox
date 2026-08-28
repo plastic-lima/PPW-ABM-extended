@@ -1,0 +1,3135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<model version="NetLogo 7.0.3" snapToGrid="false">
+  <code><![CDATA[globals [current-num-citizens]
+
+breed [citizens citizen]
+undirected-link-breed [social-links social-link]
+breed [pickers picker]
+breed [intermediaries intermediary]
+breed [recyclers recycler]
+breed [landfills landfill]
+breed [recycling-stations rs]
+
+citizens-own [
+  income-level
+  enroll-rp?
+  active-rp?
+  assigned-picker
+  gen-pet
+  gen-rigids
+  gen-bags
+  gen-flex
+  gen-other
+  dis-rp-pet
+  dis-rp-rigids
+  dis-rp-bags
+  dis-rp-flex
+  dis-rp-other
+  dis-rp-collected
+  dis-rs-pet
+  dis-rs-rigids
+  dis-rs-bags
+  dis-rs-flex
+  dis-rs-other
+  dis-formal-pet
+  dis-formal-rigids
+  dis-formal-bags
+  dis-formal-flex
+  dis-formal-other
+  dis-informal-pet
+  dis-informal-rigids
+  dis-informal-bags
+  dis-informal-flex
+  dis-informal-other
+  dis-residual-pet
+  dis-residual-rigids
+  dis-residual-bags
+  dis-residual-flex
+  dis-residual-other
+  dis-unrec-pet
+  dis-unrec-rigids
+  dis-unrec-bags
+  dis-unrec-flex
+  dis-unrec-other
+  capb
+  mot
+  opp
+  mot-base
+  separates?
+  separates-last?
+  disposal-choice
+  collected?
+  targeted-beh?
+]
+
+pickers-own [
+  picker-type
+  picker-dem-pet
+  picker-dem-rigids
+  picker-dem-bags
+  picker-dem-flex
+  picker-dem-other
+  col-pet
+  col-rigids
+  col-bags
+  col-flex
+  col-other
+  col-cum
+  uncoll-pet
+  uncoll-rigids
+  uncoll-bags
+  uncoll-flex
+  uncoll-other
+  unalloc-pet
+  unalloc-rigids
+  unalloc-bags
+  unalloc-flex
+  unalloc-other
+  rad
+  cap
+  exit?
+  targeted-recover?
+  targeted-for?
+]
+
+intermediaries-own [
+  int-type
+  int-dem-pet
+  int-dem-rigids
+  int-dem-bags
+  int-dem-flex
+  int-dem-other
+  agg-pet
+  agg-rigids
+  agg-bags
+  agg-flex
+  agg-other
+  agg-cum
+  agg-cum-pet
+  agg-cum-rigids
+  agg-cum-bags
+  agg-cum-flex
+  agg-cum-other
+  agg-total
+  res-pet
+  res-rigids
+  res-bags
+  res-flex
+  res-other
+  cap
+  exit?
+  targeted-recover?
+  targeted-for?
+]
+
+recyclers-own [
+  recycler-type
+  rec-dem-pet
+  rec-dem-rigids
+  rec-dem-bags
+  rec-dem-flex
+  rec-dem-other
+  rec-cum
+  ppw-type
+  rec-amount
+  cap
+  targeted-demand?
+]
+
+landfills-own [
+  lan-pet
+  lan-rigids
+  lan-bags
+  lan-flex
+  lan-other
+]
+
+recycling-stations-own [
+  assigned-picker
+  rs-use-count
+  targeted-recover?
+]
+
+
+to set-background
+  ask patches [
+    set pcolor 9.3
+  ]
+end
+
+to create-population
+  create-citizens round (num-citizens * pop-high / 100) [
+    set income-level "high"
+    initialize-citizen
+  ]
+  create-citizens round (num-citizens * pop-medium-high / 100) [
+    set income-level "medium-high"
+    initialize-citizen
+  ]
+  create-citizens round (num-citizens * pop-medium / 100) [
+    set income-level "medium"
+    initialize-citizen
+  ]
+  create-citizens round (num-citizens * pop-medium-low / 100) [
+    set income-level "medium-low"
+    initialize-citizen
+  ]
+  create-citizens round (num-citizens * pop-low / 100) [
+    set income-level "low"
+    initialize-citizen
+  ]
+end
+
+to initialize-citizen
+  setxy random-xcor random-ycor
+  set shape "house 1"
+  set size 1.9
+  
+  if income-level = "high"        [ set color 64 ]
+  if income-level = "medium-high" [ set color 65 ]
+  if income-level = "medium"      [ set color 66 ]
+  if income-level = "medium-low"  [ set color 68 ]
+  if income-level = "low"         [ set color 69 ]
+  
+  set enroll-rp? false
+  set active-rp? false
+  set assigned-picker nobody
+  set collected? false
+  set separates? false
+  set separates-last? false
+  set disposal-choice ""
+  set targeted-beh? false
+  
+  set gen-pet 0
+  set gen-rigids 0
+  set gen-bags 0
+  set gen-flex 0
+  set gen-other 0
+  
+  set dis-rp-pet 0
+  set dis-rp-rigids 0
+  set dis-rp-bags 0
+  set dis-rp-flex 0
+  set dis-rp-other 0
+  set dis-rp-collected 0
+  
+  set dis-rs-pet 0
+  set dis-rs-rigids 0
+  set dis-rs-bags 0
+  set dis-rs-flex 0
+  set dis-rs-other 0
+  
+  set dis-formal-pet 0
+  set dis-formal-rigids 0
+  set dis-formal-bags 0
+  set dis-formal-flex 0
+  set dis-formal-other 0
+  
+  set dis-informal-pet 0
+  set dis-informal-rigids 0
+  set dis-informal-bags 0
+  set dis-informal-flex 0
+  set dis-informal-other 0
+
+  set dis-residual-pet 0
+  set dis-residual-rigids 0
+  set dis-residual-bags 0
+  set dis-residual-flex 0
+  set dis-residual-other 0
+  
+  set dis-unrec-pet 0
+  set dis-unrec-rigids 0
+  set dis-unrec-bags 0
+  set dis-unrec-flex 0
+  set dis-unrec-other 0
+  
+  let income-score ifelse-value income-level = "high" [5]
+    [ifelse-value income-level = "medium-high" [4]
+      [ifelse-value income-level = "medium" [3]
+        [ifelse-value income-level = "medium-low" [2] [1]]]]
+  
+  set capb max list 1 min list 5 (random-normal (capb-sco + comb-inc-influence * (income-score - 3)) comb-sco-sd)
+  set mot  max list 1 min list 5 (random-normal (mot-sco  + comb-inc-influence * (income-score - 3)) comb-sco-sd)
+  set mot-base mot
+  set opp  max list 1 min list 5 (random-normal (opp-sco  + comb-inc-influence * (income-score - 3)) comb-sco-sd)
+end
+
+to build-social-network
+  ask citizens [ create-social-links-with min-n-of social-k other citizens [distance myself ]
+  ]
+  ask social-links [ 
+    hide-link 
+    if random-float 1 < social-p [
+      let old-end1 end1
+      let old-end2 end2
+      ask old-end1 [
+        let possible-new-friends other citizens with [
+          self != old-end2 and not link-neighbor? myself
+        ]
+        if any? possible-new-friends [
+          create-social-link-with one-of possible-new-friends
+          ask my-links [
+            hide-link
+          ]
+        ]
+      ]
+      die
+    ]
+  ]
+end
+
+to create-waste-pickers
+  create-pickers num-formal-pickers [
+    set picker-type "formal"
+    initialize-picker
+  ]
+
+  create-pickers num-informal-pickers [
+    set picker-type "informal"
+    initialize-picker
+  ]
+end
+
+to initialize-picker
+  let anchor one-of citizens
+  ifelse anchor != nobody [
+    move-to anchor
+    rt random 360
+    fd random-float 3
+  ] [
+    setxy random-xcor random-ycor
+  ]
+  set shape "person"
+  set size 1.2
+  set exit? false
+  set targeted-recover? false
+  set targeted-for? false
+  
+  if picker-type = "formal" [
+    set rad formal-picker-rad
+    set cap formal-picker-cap
+    set color blue
+  ]
+
+  if picker-type = "informal" [
+    set rad informal-picker-rad
+    set cap informal-picker-cap
+    set color red
+  ]
+
+  set col-pet 0
+  set col-rigids 0
+  set col-bags 0
+  set col-flex 0
+  set col-other 0
+  set col-cum 0
+  set uncoll-pet 0
+  set uncoll-rigids 0
+  set uncoll-bags 0
+  set uncoll-flex 0
+  set uncoll-other 0
+  set unalloc-pet 0
+  set unalloc-rigids 0
+  set unalloc-bags 0
+  set unalloc-flex 0
+  set unalloc-other 0
+end
+
+to create-intermediaries-agents
+  create-intermediaries num-formal-int [
+    set int-type "formal"
+    set cap formal-int-cap
+    initialize-intermediary
+  ]
+  
+  create-intermediaries num-informal-int [
+    set int-type "informal"
+    set cap informal-int-cap
+    initialize-intermediary
+  ]
+end
+
+to initialize-intermediary
+  setxy random-xcor random-ycor
+  set shape "warehouse"
+  set size 1.9
+  set exit? false
+  set targeted-recover? false
+  set targeted-for? false
+  
+  if int-type = "formal" [
+    set color blue
+    set cap formal-int-cap
+  ]
+
+  if int-type = "informal" [
+    set color red
+    set cap informal-int-cap
+  ]
+
+  set agg-pet 0
+  set agg-rigids 0
+  set agg-bags 0
+  set agg-flex 0
+  set agg-other 0
+  set agg-cum 0
+  set agg-cum-pet 0
+  set agg-cum-rigids 0
+  set agg-cum-bags 0
+  set agg-cum-flex 0
+  set agg-cum-other 0
+  set agg-total 0
+  set res-pet 0
+  set res-rigids 0
+  set res-bags 0
+  set res-flex 0
+  set res-other 0
+end
+
+to create-recycler-agents
+  let types ["pet" "rigids" "bags" "flex" "other"]
+  
+  foreach types [
+    t ->
+    create-recyclers 1 [
+      set ppw-type t
+      set rec-amount 0
+      set rec-cum 0
+      set targeted-demand? false
+  
+      hide-turtle
+      if t = "pet"    [ set cap rec-cap-pet]
+      if t = "rigids" [ set cap rec-cap-rigids]
+      if t = "bags"   [ set cap rec-cap-bags]
+      if t = "flex"   [ set cap rec-cap-flex]
+      if t = "other"  [ set cap rec-cap-other]
+    ]
+  ]
+end
+
+to create-rs
+  create-recycling-stations num-rs [
+    initialize-rs
+  ]
+end
+
+to initialize-rs
+  let anchor one-of citizens
+  ifelse anchor != nobody [
+    move-to anchor
+    rt random 360
+    fd random-float 3
+  ] [
+    setxy random-xcor random-ycor
+  ]
+  set shape "square"
+  set size 1
+  set color 135
+  
+  set rs-use-count 0
+  set assigned-picker nobody
+  set targeted-recover? false
+  end
+
+to create-landfill
+  create-landfills 1 [
+    set lan-pet 0
+    set lan-rigids 0
+    set lan-bags 0
+    set lan-flex 0
+    set lan-other 0
+    set size 0
+      ]
+end
+
+to rp-participation-and-rs-assignment
+    let n-enroll rp-enroll * count citizens / 100
+    ask n-of n-enroll citizens [
+      set enroll-rp? true
+    ]
+    ask citizens with [enroll-rp?] [
+      set active-rp? false
+    ]
+    let enrolled citizens with [enroll-rp?]
+    let n-active rp-participation * count enrolled / 100
+    ask n-of n-active enrolled [
+      set active-rp? true
+    ]
+    let formal-pickers sort pickers with [picker-type = "formal"]
+    if length formal-pickers > 0 [
+      let i 0
+      ask citizens with [enroll-rp?] [
+        let nearby-formal-pickers sort pickers in-radius formal-picker-rad with [picker-type = "formal"]
+        if length nearby-formal-pickers > 0 [
+          set assigned-picker item (i mod length formal-pickers) formal-pickers
+          set i i + 1
+        ]
+      ]
+    ]
+    
+    let formal-pickers-rs sort pickers with [picker-type = "formal"]
+    
+    if length formal-pickers-rs > 0 [
+      let i-rs 0
+      ask recycling-stations [
+        set assigned-picker item (i-rs mod length formal-pickers-rs) formal-pickers-rs
+        set i-rs i-rs + 1
+      ]
+    ]
+    
+    ask citizens with [enroll-rp? and active-rp?] [
+      set color yellow
+    ]
+end
+
+to setup
+;  random-seed 12345
+  no-display
+  clear-all
+  set-background
+  create-population
+  set current-num-citizens count citizens
+  set-neighborhood
+  build-social-network
+  create-waste-pickers
+  create-intermediaries-agents
+  create-recycler-agents
+  create-rs
+  create-landfill
+  rp-participation-and-rs-assignment
+  reset-ticks
+end 
+
+to update-population-growth
+  let daily-growth (citizen-entry / 100) / 73
+  set current-num-citizens current-num-citizens * (1 + daily-growth)
+  
+  let new-citizens floor (current-num-citizens - count citizens)
+  
+  if new-citizens > 0 [
+    create-citizens new-citizens [
+      let anchor one-of citizens
+      ifelse anchor != nobody [
+        move-to anchor
+        rt random 360
+        fd random-float 3
+      ] [
+        setxy random-xcor random-ycor
+      ]
+      let r random-float 100
+
+      if r < pop-high [
+        set income-level "high"
+      ]
+      if r >= pop-high and r < (pop-high + pop-medium-high) [
+        set income-level "medium-high"
+      ]
+      if r >= (pop-high + pop-medium-high) and r < (pop-high + pop-medium-high + pop-medium) [
+        set income-level "medium"
+      ]
+      if r >= (pop-high + pop-medium-high + pop-medium) and r < (pop-high + pop-medium-high + pop-medium + pop-medium-low) [
+        set income-level "medium-low"
+      ]
+      if r >= (pop-high + pop-medium-high + pop-medium + pop-medium-low) [
+        set income-level "low"
+      ]
+      initialize-citizen
+    ]
+  ]
+end
+
+to generate-ppw
+  let total ifelse-value income-level = "high" [gen-high]
+              [ ifelse-value income-level = "medium-high" [gen-medium-high]
+                [ ifelse-value income-level = "medium" [gen-medium]
+                  [ ifelse-value income-level = "medium-low" [gen-medium-low] [gen-low] ] ] ]
+  let growth-factor (1 + ((gen-rate / 100) / 73)) ^ ticks
+  set total total * growth-factor
+  
+  if income-level = "high" [
+    set gen-pet total * (com-high-pet / 100)
+    set gen-rigids total * (com-high-rigids / 100)
+    set gen-bags total * (com-high-bags / 100)
+    set gen-flex total * (com-high-flex / 100) 
+    set gen-other total - (gen-pet + gen-rigids + gen-bags + gen-flex)
+  ]
+  
+  if income-level = "medium-high" [
+    set gen-pet total * (com-medium-high-pet / 100)
+    set gen-rigids total * (com-medium-high-rigids / 100)
+    set gen-bags total * (com-medium-high-bags / 100)
+    set gen-flex total * (com-medium-high-flex / 100)    
+    set gen-other total - (gen-pet + gen-rigids + gen-bags + gen-flex)
+  ]
+  
+  if income-level = "medium" [
+    set gen-pet total * (com-medium-pet / 100)
+    set gen-rigids total * (com-medium-rigids / 100)
+    set gen-bags total * (com-medium-bags / 100)
+    set gen-flex total * (com-medium-flex / 100)   
+    set gen-other total - (gen-pet + gen-rigids + gen-bags + gen-flex)
+  ]
+  
+  if income-level = "medium-low" [
+    set gen-pet total * (com-medium-low-pet / 100)
+    set gen-rigids total * (com-medium-low-rigids / 100)
+    set gen-bags total * (com-medium-low-bags / 100)
+    set gen-flex total * (com-medium-low-flex / 100)
+    set gen-other total - (gen-pet + gen-rigids + gen-bags + gen-flex)
+  ]
+  
+  if income-level = "low" [
+    set gen-pet total * (com-low-pet / 100)
+    set gen-rigids total * (com-low-rigids / 100)
+    set gen-bags total * (com-low-bags / 100)
+    set gen-flex total * (com-low-flex / 100)
+    set gen-other total - (gen-pet + gen-rigids + gen-bags + gen-flex)
+  ]
+end
+
+
+to update-recycling-program
+   
+  ;; dropout rate
+  if ticks > 0 and ticks mod 30 = 0 [
+    let min-dropout ifelse-value (rp-enroll >= 10) [10] [rp-enroll]
+    let effective-dropout max list rp-dropout min-dropout
+    
+    let enrolled citizens with [enroll-rp?]
+    let n-drop round (effective-dropout * count enrolled / 100)
+    
+    ask n-of (min list n-drop count enrolled) enrolled [
+      set enroll-rp? false
+      set active-rp? false
+      set assigned-picker nobody
+      
+      if income-level = "high"        [ set color 64 ]
+      if income-level = "medium-high" [ set color 65 ]
+      if income-level = "medium"      [ set color 66 ]
+      if income-level = "medium-low"  [ set color 68 ]
+      if income-level = "low"         [ set color 69 ]
+    ]
+    
+    ask citizens with [
+      enroll-rp? and
+      active-rp? and
+      dis-rp-collected < min-rp-collected-days
+    ] [
+      set enroll-rp? false
+      set active-rp? false
+      set assigned-picker nobody
+
+      if income-level = "high"        [ set color 64 ]
+      if income-level = "medium-high" [ set color 65 ]
+      if income-level = "medium"      [ set color 66 ]
+      if income-level = "medium-low"  [ set color 68 ]
+      if income-level = "low"         [ set color 69 ]
+    ]
+
+    ask citizens [
+      set dis-rp-collected 0
+    ]
+    
+    ;; enrollment growth
+    let n-new-enroll round (rp-enroll-growth * count citizens / 100)
+    let candidates citizens with [not active-rp?]
+    
+    ask n-of (min list n-new-enroll count candidates) candidates [
+      set enroll-rp? true
+      set active-rp? false
+    ]
+    
+    let new-active citizens with [enroll-rp? and not active-rp?]
+    let n-new-active round (rp-participation * count new-active / 100)
+    
+    let formal-pickers sort pickers with [picker-type = "formal"]
+    if length formal-pickers > 0 [
+      let i 0
+      ask citizens with [enroll-rp? and assigned-picker = nobody] [
+        let nearby-formal-pickers sort pickers in-radius formal-picker-rad with [picker-type = "formal"]
+        if length nearby-formal-pickers > 0 [
+          set assigned-picker item (i mod length formal-pickers) formal-pickers
+          set i i + 1
+        ]
+      ]
+    ]
+    ask n-of (min list n-new-active count new-active) new-active [
+      set active-rp? true
+      set color yellow
+    ]
+  ]
+end
+
+to update-recycling-station
+  if ticks > 0 and ticks mod 30 = 0 [
+    create-recycling-stations rs-growth [
+      initialize-rs
+    ]
+  ]
+  let formal-pickers-rs sort pickers with [picker-type = "formal"]
+  
+  if length formal-pickers-rs > 0 [
+    let i-rs 0
+    ask recycling-stations [
+      set assigned-picker item (i-rs mod length formal-pickers-rs) formal-pickers-rs
+      set i-rs i-rs + 1
+    ]
+  ]
+end
+
+to decide-separation
+  set dis-rp-pet 0 set dis-rp-rigids 0 set dis-rp-bags 0 set dis-rp-flex 0 set dis-rp-other 0
+  set dis-rs-pet 0 set dis-rs-rigids 0 set dis-rs-bags 0 set dis-rs-flex 0 set dis-rs-other 0
+  set dis-formal-pet 0 set dis-formal-rigids 0 set dis-formal-bags 0 set dis-formal-flex 0 set dis-formal-other 0
+  set dis-informal-pet 0 set dis-informal-rigids 0 set dis-informal-bags 0 set dis-informal-flex 0 set dis-informal-other 0
+  set dis-residual-pet 0 set dis-residual-rigids 0 set dis-residual-bags 0 set dis-residual-flex 0 set dis-residual-other 0
+  set dis-unrec-pet 0 set dis-unrec-rigids 0 set dis-unrec-bags 0 set dis-unrec-flex 0 set dis-unrec-other 0
+  
+  if not (enroll-rp? and active-rp?) [
+    set disposal-choice ""
+  ]
+  
+  if enroll-rp? and active-rp? [
+    set separates? true
+    set disposal-choice "rp"
+    
+    set dis-rp-pet gen-pet * (sep-pet / 100)
+    set dis-rp-rigids gen-rigids * (sep-rigids / 100)
+    set dis-rp-bags gen-bags * (sep-bags / 100)
+    set dis-rp-flex gen-flex * (sep-flex / 100)
+    set dis-rp-other gen-other * (sep-other / 100)
+    
+    set dis-unrec-pet gen-pet * (1 - sep-pet / 100)
+    set dis-unrec-rigids gen-rigids * (1 - sep-rigids / 100)
+    set dis-unrec-bags gen-bags * (1 - sep-bags / 100)
+    set dis-unrec-flex gen-flex * (1 - sep-flex / 100)
+    set dis-unrec-other gen-other * (1 - sep-other / 100)
+    
+    set separates-last? separates?
+    stop
+  ]
+  
+  let friends link-neighbors
+  if any? friends [
+    let opp-avg mean [opp] of friends
+    set opp ((1 - social-influence) * opp) + (social-influence * opp-avg)
+  ]
+  
+  let nearby-rs recycling-stations in-radius rs-rad
+  if any? nearby-rs [
+    if random-float 100 < rs-opp-p [
+      set opp min list 5 (opp * rs-opp-effect)
+    ]
+  ]
+  
+  if separates-last? [ set mot mot + (learning-influence * (5 - mot))]
+  if not separates-last? [ set mot mot + (learning-decay * (mot-base - mot))]
+  
+  let score (capb + mot + opp)
+  let p 1 / (1 + exp(- (score - sep-log-threshold)))
+  set separates? (random-float 1 < p)
+
+  if not separates? [
+    set disposal-choice "residual"
+    set dis-residual-pet gen-pet
+    set dis-residual-rigids gen-rigids
+    set dis-residual-bags gen-bags
+    set dis-residual-flex gen-flex
+    set dis-residual-other gen-other
+  ]
+  set separates-last? separates?
+end
+
+to decide-disposal
+  if disposal-choice = "rp" [
+    stop
+  ]
+  if separates? [
+    let nearby-rs recycling-stations in-radius rs-rad
+    if any? nearby-rs [
+      ask min-one-of nearby-rs [distance myself] [
+        set rs-use-count rs-use-count + 1
+      ]
+      let rs-use-p 0
+      
+      if income-level = "high"        [ set rs-use-p rs-high-use ]
+      if income-level = "medium-high" [ set rs-use-p rs-high-use ]
+      if income-level = "medium"      [ set rs-use-p rs-medium-use ]
+      if income-level = "medium-low"  [ set rs-use-p rs-low-use ]
+      if income-level = "low"         [ set rs-use-p rs-low-use ]
+      
+      if random-float 100 < rs-use-p [
+        let selected-rs min-one-of nearby-rs [distance myself]
+        set disposal-choice "rs"  
+        
+        set dis-rs-pet gen-pet * (sep-pet / 100)
+        set dis-rs-rigids gen-rigids * (sep-rigids / 100)
+        set dis-rs-bags gen-bags * (sep-bags / 100)
+        set dis-rs-flex gen-flex * (sep-flex / 100)
+        set dis-rs-other gen-other * (sep-other / 100)
+      ]
+    ]
+    if disposal-choice != "rs" [
+      let p 0
+      
+      if income-level = "high"        [ set p for-dis-high ]
+      if income-level = "medium-high" [ set p for-dis-medium-high ]
+      if income-level = "medium"      [ set p for-dis-medium ]
+      if income-level = "medium-low"  [ set p for-dis-medium-low ]
+      if income-level = "low"         [ set p for-dis-low ]  
+      
+      ifelse random-float 100 < p
+      [ set disposal-choice "formal" 
+        
+        set dis-formal-pet gen-pet * (sep-pet / 100)
+        set dis-formal-rigids gen-rigids * (sep-rigids / 100)
+        set dis-formal-bags gen-bags * (sep-bags / 100)
+        set dis-formal-flex gen-flex * (sep-flex / 100)
+        set dis-formal-other gen-other * (sep-other / 100)
+      ] [
+        set disposal-choice "informal" 
+        
+        set dis-informal-pet gen-pet * (sep-pet / 100)
+        set dis-informal-rigids gen-rigids * (sep-rigids / 100)
+        set dis-informal-bags gen-bags * (sep-bags / 100)
+        set dis-informal-flex gen-flex * (sep-flex / 100)
+        set dis-informal-other gen-other * (sep-other / 100)
+      ]
+    ]
+    set dis-unrec-pet gen-pet * (1 - sep-pet / 100)
+    set dis-unrec-rigids gen-rigids * (1 - sep-rigids / 100)
+    set dis-unrec-bags gen-bags * (1 - sep-bags / 100)
+    set dis-unrec-flex gen-flex * (1 - sep-flex / 100)
+    set dis-unrec-other gen-other * (1 - sep-other / 100)
+  ]
+end
+
+to-report residual-recovery-rate [inc]
+  if inc = "high"        [ report col-res-high / 100 ]
+  if inc = "medium-high" [ report col-res-medium-high / 100 ]
+  if inc = "medium"      [ report col-res-medium / 100 ]
+  if inc = "medium-low"  [ report col-res-medium-low / 100 ]
+  if inc = "low"         [ report col-res-low / 100 ]
+end
+
+to collect-waste
+  let n-formal count pickers with [picker-type = "formal"]
+  let n-informal count pickers with [picker-type = "informal"]
+  ask citizens [ 
+    set collected? false 
+  ]
+    
+  ask pickers [
+  set col-pet 0
+  set col-rigids 0
+  set col-bags 0
+  set col-flex 0
+  set col-other 0
+  set uncoll-pet 0
+  set uncoll-rigids 0
+  set uncoll-bags 0
+  set uncoll-flex 0
+  set uncoll-other 0
+]
+  ask pickers [
+    
+    if picker-type = "formal" and n-formal > 0 [
+      
+      let current-load 0
+      let dem-pet picker-formal-dem-pet
+      let dem-rigids picker-formal-dem-rigids
+      let dem-bags picker-formal-dem-bags
+      let dem-flex picker-formal-dem-flex
+      let dem-other picker-formal-dem-other
+      
+      ;; first collect assigned RP citizens
+      let rp-citizens sort citizens with [disposal-choice = "rp" and assigned-picker = myself and not collected?]
+      let i 0
+      
+      while [i < length rp-citizens] [
+        let selected-citizen item i rp-citizens
+        
+        let rp-add-total [dis-rp-pet + dis-rp-rigids + dis-rp-bags + dis-rp-flex + dis-rp-other] of selected-citizen
+        
+        ifelse current-load + rp-add-total <= cap [
+          ifelse dem-pet [ set col-pet col-pet + [dis-rp-pet] of selected-citizen ] [ set uncoll-pet uncoll-pet + [dis-rp-pet] of selected-citizen ]
+          ifelse dem-rigids [ set col-rigids col-rigids + [dis-rp-rigids] of selected-citizen ] [ set uncoll-rigids uncoll-rigids + [dis-rp-rigids] of selected-citizen ]
+          ifelse dem-bags [ set col-bags col-bags + [dis-rp-bags] of selected-citizen ] [ set uncoll-bags uncoll-bags + [dis-rp-bags] of selected-citizen ]
+          ifelse dem-flex [ set col-flex col-flex + [dis-rp-flex] of selected-citizen ] [ set uncoll-flex uncoll-flex + [dis-rp-flex] of selected-citizen ]
+          ifelse dem-other [ set col-other col-other + [dis-rp-other] of selected-citizen ] [ set uncoll-other uncoll-other + [dis-rp-other] of selected-citizen ]
+          set current-load current-load + rp-add-total
+
+          ask selected-citizen [
+            set collected? true
+                set dis-rp-collected dis-rp-collected + 1
+          ]   
+          
+        ] [
+           ]
+
+        set i i + 1
+      ]
+      ;; then collect from recycling stations
+      let rs-citizens sort citizens with [
+        disposal-choice = "rs" and
+        not collected? and
+        any? recycling-stations in-radius rs-rad and
+        [assigned-picker] of min-one-of recycling-stations in-radius rs-rad [distance myself] = myself
+      ]
+      
+      set i 0
+      while [i < length rs-citizens] [
+        let selected-citizen item i rs-citizens
+        
+        let rs-add-total [dis-rs-pet + dis-rs-rigids + dis-rs-bags + dis-rs-flex + dis-rs-other] of selected-citizen
+        
+        ifelse current-load + rs-add-total <= cap [
+          ifelse dem-pet [ set col-pet col-pet + [dis-rs-pet] of selected-citizen ] [ set uncoll-pet uncoll-pet + [dis-rs-pet] of selected-citizen ]
+          ifelse dem-rigids [ set col-rigids col-rigids + [dis-rs-rigids] of selected-citizen ] [ set uncoll-rigids uncoll-rigids + [dis-rs-rigids] of selected-citizen ]
+          ifelse dem-bags [ set col-bags col-bags + [dis-rs-bags] of selected-citizen ] [ set uncoll-bags uncoll-bags + [dis-rs-bags] of selected-citizen ]
+          ifelse dem-flex [ set col-flex col-flex + [dis-rs-flex] of selected-citizen ] [ set uncoll-flex uncoll-flex + [dis-rs-flex] of selected-citizen ]
+          ifelse dem-other [ set col-other col-other + [dis-rs-other] of selected-citizen ] [ set uncoll-other uncoll-other + [dis-rs-other] of selected-citizen ]
+          set current-load current-load + rs-add-total
+                  ask selected-citizen [ set collected? true ]  
+        ] [
+   
+        ]
+      
+      set i i + 1
+    ]
+    
+    ;; then collect from formal disposal
+    let formal-citizens sort citizens in-radius rad with [disposal-choice = "formal" and not collected?]
+      
+    set i 0
+    
+      while [i < length formal-citizens] [
+        let selected-citizen item i formal-citizens
+        let for-add-total [dis-formal-pet + dis-formal-rigids + dis-formal-bags + dis-formal-flex + dis-formal-other] of selected-citizen
+        
+        ifelse current-load + for-add-total <= cap [
+          ifelse dem-pet [ set col-pet col-pet + [dis-formal-pet] of selected-citizen ] [ set uncoll-pet uncoll-pet + [dis-formal-pet] of selected-citizen ]
+          ifelse dem-rigids [ set col-rigids col-rigids + [dis-formal-rigids] of selected-citizen ] [ set uncoll-rigids uncoll-rigids + [dis-formal-rigids] of selected-citizen ]
+          ifelse dem-bags [ set col-bags col-bags + [dis-formal-bags] of selected-citizen ] [ set uncoll-bags uncoll-bags + [dis-formal-bags] of selected-citizen ]
+          ifelse dem-flex [ set col-flex col-flex + [dis-formal-flex] of selected-citizen ] [ set uncoll-flex uncoll-flex + [dis-formal-flex] of selected-citizen ]
+          ifelse dem-other [ set col-other col-other + [dis-formal-other] of selected-citizen ] [ set uncoll-other uncoll-other + [dis-formal-other] of selected-citizen ]
+          set current-load current-load + for-add-total
+                  ask selected-citizen [ set collected? true ]
+        ][
+        ]
+
+        set i i + 1   
+  ]
+    ]
+    
+    if picker-type = "informal" and n-informal > 0 [
+      
+      let current-load 0
+      let dem-pet picker-informal-dem-pet
+      let dem-rigids picker-informal-dem-rigids
+      let dem-bags picker-informal-dem-bags
+      let dem-flex picker-informal-dem-flex
+      let dem-other picker-informal-dem-other
+      
+      ;; first collect informal disposal  
+      
+      let informal-citizens sort citizens in-radius rad with [disposal-choice = "informal" and not collected?]
+          
+      let i 0
+      
+      while [i < length informal-citizens] [     
+        
+        let selected-citizen item i informal-citizens
+        
+        let inf-add-total [dis-informal-pet + dis-informal-rigids + dis-informal-bags + dis-informal-flex + dis-informal-other] of selected-citizen
+        
+        ifelse current-load + inf-add-total <= cap [
+          ifelse dem-pet [ set col-pet col-pet + [dis-informal-pet] of selected-citizen ] [ set uncoll-pet uncoll-pet + [dis-informal-pet] of selected-citizen ]
+          ifelse dem-rigids [ set col-rigids col-rigids + [dis-informal-rigids] of selected-citizen ] [ set uncoll-rigids uncoll-rigids + [dis-informal-rigids] of selected-citizen ]
+          ifelse dem-bags [ set col-bags col-bags + [dis-informal-bags] of selected-citizen ] [ set uncoll-bags uncoll-bags + [dis-informal-bags] of selected-citizen ]
+          ifelse dem-flex [ set col-flex col-flex + [dis-informal-flex] of selected-citizen ] [ set uncoll-flex uncoll-flex + [dis-informal-flex] of selected-citizen ]
+          ifelse dem-other [ set col-other col-other + [dis-informal-other] of selected-citizen ] [ set uncoll-other uncoll-other + [dis-informal-other] of selected-citizen ]
+          set current-load current-load + inf-add-total
+                  ask selected-citizen [ set collected? true ]
+        ] [
+        ]
+
+        set i i + 1
+      ]
+      
+      ;; then collect residual waste (with recovery rate)
+      let residual-citizens sort citizens in-radius rad with [disposal-choice = "residual"and not collected?]
+      set i 0
+      
+      while [i < length residual-citizens] [
+        let selected-citizen item i residual-citizens
+        
+        let rr residual-recovery-rate [income-level] of selected-citizen
+        let res-add-total [dis-residual-pet + dis-residual-rigids + dis-residual-bags + dis-residual-flex + dis-residual-other] of selected-citizen * rr
+        
+        ifelse current-load + res-add-total <= cap [
+          ifelse dem-pet [ set col-pet col-pet + ([dis-residual-pet] of selected-citizen * rr) ] [ set uncoll-pet uncoll-pet + ([dis-residual-pet] of selected-citizen * rr) ]
+          ifelse dem-rigids [ set col-rigids col-rigids + ([dis-residual-rigids] of selected-citizen * rr) ] [ set uncoll-rigids uncoll-rigids + ([dis-residual-rigids] of selected-citizen * rr) ]
+          ifelse dem-bags [ set col-bags col-bags + ([dis-residual-bags] of selected-citizen * rr) ] [ set uncoll-bags uncoll-bags + ([dis-residual-bags] of selected-citizen * rr) ]
+          ifelse dem-flex [ set col-flex col-flex + ([dis-residual-flex] of selected-citizen * rr) ] [ set uncoll-flex uncoll-flex + ([dis-residual-flex] of selected-citizen * rr) ]
+          ifelse dem-other [ set col-other col-other + ([dis-residual-other] of selected-citizen * rr) ] [ set uncoll-other uncoll-other + ([dis-residual-other] of selected-citizen * rr) ]
+          set current-load current-load + res-add-total
+                  ask selected-citizen [ set collected? true ]
+        ] [
+        ]
+
+        set i i + 1
+      ]
+    ]
+    set col-cum col-cum + col-pet + col-rigids + col-bags + col-flex + col-other
+  ]
+  
+  ifelse any? pickers [
+    ask min-one-of pickers [who] [
+      set uncoll-pet uncoll-pet + sum [dis-rp-pet + dis-rs-pet + dis-formal-pet + dis-informal-pet + (dis-residual-pet * residual-recovery-rate income-level)] of citizens with [not collected?]
+      set uncoll-rigids uncoll-rigids + sum [dis-rp-rigids + dis-rs-rigids + dis-formal-rigids + dis-informal-rigids + (dis-residual-rigids * residual-recovery-rate income-level)] of citizens with [not collected?]
+      set uncoll-bags uncoll-bags + sum [dis-rp-bags + dis-rs-bags + dis-formal-bags + dis-informal-bags + (dis-residual-bags * residual-recovery-rate income-level)] of citizens with [not collected?]
+      set uncoll-flex uncoll-flex + sum [dis-rp-flex + dis-rs-flex + dis-formal-flex + dis-informal-flex + (dis-residual-flex * residual-recovery-rate income-level)] of citizens with [not collected?]
+      set uncoll-other uncoll-other + sum [dis-rp-other + dis-rs-other + dis-formal-other + dis-informal-other + (dis-residual-other * residual-recovery-rate income-level)] of citizens with [not collected?]
+    ]
+  ]
+  [
+    
+    if any? pickers [
+      ask min-one-of pickers [who] [
+       set uncoll-pet uncoll-pet + sum [dis-rp-pet + dis-rs-pet + dis-formal-pet + dis-informal-pet + (dis-residual-pet * residual-recovery-rate income-level)] of citizens with [not collected?]
+        set uncoll-rigids uncoll-rigids + sum [dis-rp-rigids + dis-rs-rigids + dis-formal-rigids + dis-informal-rigids + (dis-residual-rigids * residual-recovery-rate income-level)] of citizens with [not collected?]
+       set uncoll-bags uncoll-bags + sum [dis-rp-bags + dis-rs-bags + dis-formal-bags + dis-informal-bags + (dis-residual-bags * residual-recovery-rate income-level)] of citizens with [not collected?]
+       set uncoll-flex uncoll-flex + sum [dis-rp-flex + dis-rs-flex + dis-formal-flex + dis-informal-flex + (dis-residual-flex * residual-recovery-rate income-level)] of citizens with [not collected?]
+        set uncoll-other uncoll-other + sum [dis-rp-other + dis-rs-other + dis-formal-other + dis-informal-other + (dis-residual-other * residual-recovery-rate income-level)] of citizens with [not collected?]
+      ]
+    ]
+  ]  
+end
+
+to allocate-waste-to-intermediaries
+  ask intermediaries [
+    set agg-pet 0
+    set agg-rigids 0
+    set agg-bags 0
+    set agg-flex 0
+    set agg-other 0
+    set agg-total 0
+    
+    set res-pet 0
+    set res-rigids 0
+    set res-bags 0
+    set res-flex 0
+    set res-other 0
+  ]
+  
+  ask pickers [
+    set unalloc-pet 0
+    set unalloc-rigids 0
+    set unalloc-bags 0
+    set unalloc-flex 0
+    set unalloc-other 0
+  ]
+  
+  ask pickers [
+    
+    let candidate-intermediaries intermediaries with [
+      ((int-type = "formal" and
+          ((int-formal-dem-pet and [col-pet] of myself > 0) or
+            (int-formal-dem-rigids and [col-rigids] of myself > 0) or
+            (int-formal-dem-bags and [col-bags] of myself > 0) or
+            (int-formal-dem-flex and [col-flex] of myself > 0) or
+            (int-formal-dem-other and [col-other] of myself > 0))) or
+        (int-type = "informal" and
+          ((int-informal-dem-pet and [col-pet] of myself > 0) or
+            (int-informal-dem-rigids and [col-rigids] of myself > 0) or
+            (int-informal-dem-bags and [col-bags] of myself > 0) or
+            (int-informal-dem-flex and [col-flex] of myself > 0) or
+            (int-informal-dem-other and [col-other] of myself > 0)))
+      )
+    ]    
+    let sorted-intermediaries sort-by [[a b] -> [distance myself] of a < [distance myself] of b] candidate-intermediaries
+    let i 0
+    
+    let rem-pet col-pet
+    let rem-rigids col-rigids
+    let rem-bags col-bags
+    let rem-flex col-flex
+    let rem-other col-other
+    
+    while [i < length sorted-intermediaries and (rem-pet + rem-rigids + rem-bags + rem-flex + rem-other) > 0] [
+      let target item i sorted-intermediaries
+      
+      ask target [
+        let available-cap cap - (agg-pet + agg-rigids + agg-bags + agg-flex + agg-other)
+        
+        ;let add-pet min list rem-pet (min list available-cap (max list 0 (int-dem-pet - agg-pet)))
+        let add-pet min list rem-pet available-cap
+        set agg-pet agg-pet + add-pet
+        set rem-pet rem-pet - add-pet
+        set available-cap available-cap - add-pet
+        
+;        let add-rigids min list rem-rigids (min list available-cap (max list 0 (int-dem-rigids - agg-rigids)))
+        let add-rigids min list rem-rigids available-cap
+        set agg-rigids agg-rigids + add-rigids
+        set rem-rigids rem-rigids - add-rigids
+        set available-cap available-cap - add-rigids
+        
+ ;       let add-bags min list rem-bags (min list available-cap (max list 0 (int-dem-bags - agg-bags)))
+        let add-bags min list rem-bags available-cap
+        set agg-bags agg-bags + add-bags
+        set rem-bags rem-bags - add-bags
+        set available-cap available-cap - add-bags
+        
+  ;      let add-flex min list rem-flex (min list available-cap (max list 0 (int-dem-flex - agg-flex)))
+        let add-flex min list rem-flex available-cap
+        set agg-flex agg-flex + add-flex
+        set rem-flex rem-flex - add-flex
+        set available-cap available-cap - add-flex
+        
+   ;     let add-other min list rem-other (min list available-cap (max list 0 (int-dem-other - agg-other)))
+        let add-other min list rem-other available-cap
+        set agg-other agg-other + add-other
+        set rem-other rem-other - add-other
+        set available-cap available-cap - add-other
+        
+        set agg-total agg-pet + agg-rigids + agg-bags + agg-flex + agg-other
+        
+      ]
+           
+      set i i + 1
+    ]
+    
+    if rem-pet + rem-rigids + rem-bags + rem-flex + rem-other > 0 [
+      set unalloc-pet unalloc-pet + rem-pet
+      set unalloc-rigids unalloc-rigids + rem-rigids
+      set unalloc-bags unalloc-bags + rem-bags
+      set unalloc-flex unalloc-flex + rem-flex
+      set unalloc-other unalloc-other + rem-other
+    ]
+    
+  let total-collected col-pet + col-rigids + col-bags + col-flex + col-other
+    
+    
+    if ticks > 0 and ticks mod 30 = 0 [
+      if picker-type = "formal" and (col-cum / 30) < formal-picker-exit [
+        if random-float 100 < picker-exit-p [ set exit? true ]
+      ]
+      
+      if picker-type = "informal" and (col-cum / 30) < informal-picker-exit [
+        if random-float 100 < picker-exit-p [ set exit? true ]
+      ] 
+    ]
+  ]
+
+end
+
+to allocate-waste-to-recyclers
+  
+  ask intermediaries [
+    set agg-cum-pet 0
+    set agg-cum-rigids 0
+    set agg-cum-bags 0
+    set agg-cum-flex 0
+    set agg-cum-other 0
+  ]
+  
+  ask recyclers [
+    set rec-amount 0
+  ]
+  
+  ask intermediaries [
+    ;; PET recycling    
+    ask recyclers with [ppw-type = "pet"] [
+      ;let share ifelse-value (recycler-type = "formal")
+       ;             [formal-rec-cap-pet / 100]
+      ;[1 - formal-rec-cap-pet / 100]
+      let allocation [agg-pet] of myself
+let remaining-cap max list 0 ((min list cap rec-dem-pet) - rec-amount)
+            let accepted min list allocation remaining-cap
+      set rec-amount rec-amount + accepted
+      set rec-cum rec-cum + accepted
+      
+      ask myself [
+        set res-pet res-pet + (allocation - accepted)
+      ]
+    ]
+    ;; RIGIDS recycling
+    ask recyclers with [ppw-type = "rigids"] [
+           let allocation [agg-rigids] of myself
+let remaining-cap max list 0 ((min list cap rec-dem-rigids) - rec-amount)
+      let accepted min list allocation remaining-cap
+      
+      set rec-amount rec-amount + accepted
+      set rec-cum rec-cum + accepted
+      
+      ask myself [
+        set res-rigids res-rigids + (allocation - accepted)
+      ]
+    ]
+    ;; BAGS recycling
+    ask recyclers with [ppw-type = "bags"] [
+      let allocation [agg-bags] of myself
+let remaining-cap max list 0 ((min list cap rec-dem-bags) - rec-amount)
+      let accepted min list allocation remaining-cap
+      
+      set rec-amount rec-amount + accepted
+      set rec-cum rec-cum + accepted
+      
+      ask myself [
+        set res-bags res-bags + (allocation - accepted)
+      ]
+    ]
+    ;; FLEX recycling
+    ask recyclers with [ppw-type = "flex"] [
+           let allocation [agg-flex] of myself 
+let remaining-cap max list 0 ((min list cap rec-dem-flex) - rec-amount)
+      let accepted min list allocation remaining-cap
+      
+      set rec-amount rec-amount + accepted
+      set rec-cum rec-cum + accepted
+      
+      ask myself [
+        set res-flex res-flex + (allocation - accepted)
+      ]
+    ]
+    ;; OTHER recycling
+    ask recyclers with [ppw-type = "other"] [
+         let allocation [agg-other] of myself 
+let remaining-cap max list 0 ((min list cap rec-dem-other) - rec-amount)
+      let accepted min list allocation remaining-cap
+      
+      set rec-amount rec-amount + accepted
+      set rec-cum rec-cum + accepted
+      
+      ask myself [
+        set res-other res-other + (allocation - accepted)
+      ]
+    ]
+    
+    let total-aggregated agg-pet + agg-rigids + agg-bags + agg-flex + agg-other
+    set agg-cum agg-cum + total-aggregated
+    
+    set agg-cum-pet agg-cum-pet + agg-pet
+    set agg-cum-rigids agg-cum-rigids + agg-rigids
+    set agg-cum-bags agg-cum-bags + agg-bags
+    set agg-cum-flex agg-cum-flex + agg-flex
+    set agg-cum-other agg-cum-other + agg-other
+    
+    if ticks > 0 and ticks mod 30 = 0 [
+      if int-type = "formal" and (agg-cum / 30) < formal-int-exit [
+        if random-float 100 < int-exit-p [ set exit? true ]
+      ]
+      
+      if int-type = "informal" and (agg-cum / 30) < informal-int-exit [
+        if random-float 100 < int-exit-p [ set exit? true ]
+      ] 
+    ]
+    set agg-pet 0
+    set agg-rigids 0
+    set agg-bags 0
+    set agg-flex 0
+    set agg-other 0
+  ]   
+  
+  ask recyclers [
+  let demand-left (min list cap
+    (ifelse-value (ppw-type = "pet") [rec-dem-pet]
+    [ifelse-value (ppw-type = "rigids") [rec-dem-rigids]
+    [ifelse-value (ppw-type = "bags") [rec-dem-bags]
+    [ifelse-value (ppw-type = "flex") [rec-dem-flex]
+    [rec-dem-other]]]])) - rec-amount
+
+  let res-left
+    ifelse-value (ppw-type = "pet")    [sum [res-pet] of intermediaries]
+    [ifelse-value (ppw-type = "rigids") [sum [res-rigids] of intermediaries]
+    [ifelse-value (ppw-type = "bags")   [sum [res-bags] of intermediaries]
+    [ifelse-value (ppw-type = "flex")   [sum [res-flex] of intermediaries]
+    [sum [res-other] of intermediaries]]]]
+
+]  
+end
+
+to calculate-demand
+  ;; recycling sector demand
+  let driver ((dem-pri * dem-pri-sco) + (dem-ava * dem-ava-sco) + (dem-qua * dem-qua-sco)) 
+  let demand-growth-factor (dem-rate ^ (ticks / 73))
+  
+  ask recyclers [
+if ppw-type = "pet"    [ set rec-dem-pet    rec-base-dem-pet    * demand-growth-factor * driver ]
+if ppw-type = "rigids" [ set rec-dem-rigids rec-base-dem-rigids * demand-growth-factor * driver ]
+if ppw-type = "bags"   [ set rec-dem-bags   rec-base-dem-bags   * demand-growth-factor * driver ]
+if ppw-type = "flex"   [ set rec-dem-flex   rec-base-dem-flex   * demand-growth-factor * driver ]
+if ppw-type = "other"  [ set rec-dem-other  rec-base-dem-other  * demand-growth-factor * driver ]
+  ]
+  
+  ;; intermediaries demand
+  let num-int-pet    count intermediaries with [(int-type = "formal" and int-formal-dem-pet)    or (int-type = "informal" and int-informal-dem-pet)]
+  let num-int-rigids count intermediaries with [(int-type = "formal" and int-formal-dem-rigids) or (int-type = "informal" and int-informal-dem-rigids)]
+  let num-int-bags   count intermediaries with [(int-type = "formal" and int-formal-dem-bags)   or (int-type = "informal" and int-informal-dem-bags)]
+  let num-int-flex   count intermediaries with [(int-type = "formal" and int-formal-dem-flex)   or (int-type = "informal" and int-informal-dem-flex)]
+  let num-int-other  count intermediaries with [(int-type = "formal" and int-formal-dem-other)  or (int-type = "informal" and int-informal-dem-other)]
+  
+  ask intermediaries [
+    if num-int-pet > 0    [ set int-dem-pet    ifelse-value ((int-type = "formal" and int-formal-dem-pet) or (int-type = "informal" and int-informal-dem-pet)) [dem-trans-int * sum [rec-dem-pet] of recyclers / num-int-pet] [0] ]
+    if num-int-rigids > 0 [ set int-dem-rigids ifelse-value ((int-type = "formal" and int-formal-dem-rigids) or (int-type = "informal" and int-informal-dem-rigids)) [dem-trans-int * sum [rec-dem-rigids] of recyclers / num-int-rigids] [0] ]
+    if num-int-bags > 0   [ set int-dem-bags   ifelse-value ((int-type = "formal" and int-formal-dem-bags) or (int-type = "informal" and int-informal-dem-bags)) [dem-trans-int * sum [rec-dem-bags] of recyclers / num-int-bags] [0] ]
+    if num-int-flex > 0   [ set int-dem-flex   ifelse-value ((int-type = "formal" and int-formal-dem-flex) or (int-type = "informal" and int-informal-dem-flex)) [dem-trans-int * sum [rec-dem-flex] of recyclers / num-int-flex] [0] ]
+    if num-int-other > 0  [ set int-dem-other  ifelse-value ((int-type = "formal" and int-formal-dem-other) or (int-type = "informal" and int-informal-dem-other)) [dem-trans-int * sum [rec-dem-other] of recyclers / num-int-other] [0] ]
+  ]
+  
+  ;; pickers demand
+  let num-picker-pet    count pickers with [(picker-type = "formal" and picker-formal-dem-pet)    or (picker-type = "informal" and picker-informal-dem-pet)]
+  let num-picker-rigids count pickers with [(picker-type = "formal" and picker-formal-dem-rigids) or (picker-type = "informal" and picker-informal-dem-rigids)]
+  let num-picker-bags   count pickers with [(picker-type = "formal" and picker-formal-dem-bags)   or (picker-type = "informal" and picker-informal-dem-bags)]
+  let num-picker-flex   count pickers with [(picker-type = "formal" and picker-formal-dem-flex)   or (picker-type = "informal" and picker-informal-dem-flex)]
+  let num-picker-other  count pickers with [(picker-type = "formal" and picker-formal-dem-other)  or (picker-type = "informal" and picker-informal-dem-other)]
+  
+  ask pickers [
+    if num-picker-pet > 0  [set picker-dem-pet    ifelse-value ((picker-type = "formal" and picker-formal-dem-pet)    or (picker-type = "informal" and picker-informal-dem-pet))    [dem-trans-wp * sum [int-dem-pet] of intermediaries / num-picker-pet] [0] ]
+    if num-picker-rigids > 0 [set picker-dem-rigids ifelse-value ((picker-type = "formal" and picker-formal-dem-rigids) or (picker-type = "informal" and picker-informal-dem-rigids)) [dem-trans-wp * sum [int-dem-rigids] of intermediaries / num-picker-rigids] [0]]
+    if num-picker-bags > 0 [set picker-dem-bags   ifelse-value ((picker-type = "formal" and picker-formal-dem-bags)   or (picker-type = "informal" and picker-informal-dem-bags))   [dem-trans-wp * sum [int-dem-bags] of intermediaries / num-picker-bags] [0]]
+    if num-picker-flex > 0 [set picker-dem-flex   ifelse-value ((picker-type = "formal" and picker-formal-dem-flex)   or (picker-type = "informal" and picker-informal-dem-flex))   [dem-trans-wp * sum [int-dem-flex] of intermediaries / num-picker-flex] [0]]
+    if num-picker-other > 0 [set picker-dem-other  ifelse-value ((picker-type = "formal" and picker-formal-dem-other)  or (picker-type = "informal" and picker-informal-dem-other))  [dem-trans-wp * sum [int-dem-other] of intermediaries / num-picker-other] [0]]
+  ]
+end
+
+to respond-to-demand-gap
+  ask pickers [
+    if ticks mod 30 = 0 [
+      let total-demand picker-dem-pet + picker-dem-rigids + picker-dem-bags + picker-dem-flex + picker-dem-other
+      let total-collected (col-cum / 30)
+      
+      let base-cap ifelse-value (picker-type = "formal") [formal-picker-cap] [informal-picker-cap]
+      let min-cap base-cap * dem-resp-lower-limit-wp
+      let max-cap base-cap * dem-resp-upper-limit-wp
+      let base-rad ifelse-value (picker-type = "formal") [formal-picker-rad] [informal-picker-rad]
+      let min-rad base-rad * dem-resp-lower-limit-wp
+      let max-rad base-rad * dem-resp-upper-limit-wp
+      if total-demand > total-collected [
+           set cap min list max-cap (cap * dem-resp-wp)
+        set rad min list max-rad (rad * dem-resp-wp)
+      ]
+      
+      if total-collected > total-demand [
+          set cap max list min-cap (cap / dem-resp-wp)
+        set rad max list min-rad (rad / dem-resp-wp)
+      ]
+    ]
+  ]
+  ask intermediaries [
+    if ticks mod 30 = 0 [
+      let total-demand int-dem-pet + int-dem-rigids + int-dem-bags + int-dem-flex + int-dem-other
+      let total-aggregated (agg-cum / 30)
+      let base-cap ifelse-value (int-type = "formal") [formal-int-cap] [informal-int-cap]
+      let min-cap base-cap * dem-resp-lower-limit-int
+      let max-cap base-cap * dem-resp-upper-limit-int
+      
+
+if total-demand > total-aggregated [
+  set cap min list max-cap (cap * dem-resp-int)
+]
+
+if total-aggregated > total-demand [
+  set cap max list min-cap (cap / dem-resp-int)
+] 
+      if total-demand > total-aggregated [
+        set cap min list max-cap (cap * dem-resp-int)
+      ]
+      
+if total-aggregated > total-demand [
+        
+  set cap max list min-cap (cap / dem-resp-int)
+]
+    ]
+  ]
+  ask recyclers [
+    if ticks mod 30 = 0 [
+      let total-demand rec-dem-pet + rec-dem-rigids + rec-dem-bags + rec-dem-flex + rec-dem-other
+      let total-recycled (rec-cum / 30)
+      let base-cap 0
+      
+      if ppw-type = "pet"    [ set base-cap rec-cap-pet]
+      if ppw-type = "rigids" [ set base-cap rec-cap-rigids]
+      if ppw-type = "bags"   [ set base-cap rec-cap-bags]
+      if ppw-type = "flex"   [ set base-cap rec-cap-flex]
+      if ppw-type = "other"  [ set base-cap rec-cap-other]
+      
+      let min-cap base-cap * dem-resp-lower-limit-rec
+      let max-cap base-cap * dem-resp-upper-limit-rec
+      
+      if total-demand > total-recycled [
+        set cap min list max-cap (cap * dem-resp-rec)
+      ]
+      
+      if total-recycled > total-demand [
+        set cap max list min-cap (cap / dem-resp-rec)
+      ]
+    ]
+  ]
+end
+
+to update-landfill
+  ask citizens [
+    if separates? [
+      set dis-unrec-pet    gen-pet    * (1 - sep-pet / 100)
+      set dis-unrec-rigids gen-rigids * (1 - sep-rigids / 100)
+      set dis-unrec-bags   gen-bags   * (1 - sep-bags / 100)
+      set dis-unrec-flex   gen-flex   * (1 - sep-flex / 100)
+      set dis-unrec-other  gen-other  * (1 - sep-other / 100)
+    ]
+  ]
+  
+  ask landfills [
+    set lan-pet sum [dis-unrec-pet] of citizens + sum [dis-residual-pet * (1 - residual-recovery-rate income-level)] of citizens + sum [uncoll-pet] of pickers + sum [unalloc-pet] of pickers + sum [res-pet] of intermediaries 
+    set lan-rigids sum [dis-unrec-rigids] of citizens + sum [dis-residual-rigids * (1 - residual-recovery-rate income-level)] of citizens + sum [uncoll-rigids] of pickers + sum [unalloc-rigids] of pickers + sum [res-rigids] of intermediaries 
+    set lan-bags sum [dis-unrec-bags] of citizens + sum [dis-residual-bags * (1 - residual-recovery-rate income-level)] of citizens + sum [uncoll-bags] of pickers + sum [unalloc-bags] of pickers + sum [res-bags] of intermediaries 
+    set lan-flex sum [dis-unrec-flex] of citizens + sum [dis-residual-flex * (1 - residual-recovery-rate income-level)] of citizens + sum [uncoll-flex] of pickers + sum [unalloc-flex] of pickers + sum [res-flex] of intermediaries 
+    set lan-other sum [dis-unrec-other] of citizens + sum [dis-residual-other * (1 - residual-recovery-rate income-level)] of citizens + sum [uncoll-other] of pickers + sum [unalloc-other] of pickers + sum [res-other] of intermediaries 
+  ]
+end
+
+to remove-underused-rs
+  if ticks > 0 and ticks mod 30 = 0 [
+    ask recycling-stations [
+      if (rs-use-count / 30) < rs-exit [
+        if random-float 100 < rs-exit-p [
+          die
+        ]
+      ]
+      set rs-use-count 0
+    ]
+  ]
+end
+
+to remove-exiting-agents
+  if ticks > 0 and ticks mod 30 = 0 [
+    ask pickers with [exit?] [ die ]
+    ask pickers [
+      set col-cum 0
+    ]
+  ]
+  
+  if ticks > 0 and ticks mod 30 = 0 [
+    ask intermediaries with [exit?] [ die ]
+    ask intermediaries [
+      set agg-cum 0
+    ]
+  ]
+  if ticks > 0 and ticks mod 30 = 0 [
+    ask recyclers [
+      set rec-cum 0
+    ]
+  ]
+end
+
+to entry-waste-pickers
+  let daily-entry-rate (informal-picker-entry / 100) / 73
+  let n-informal count pickers with [picker-type = "informal"]
+
+  if random-float 1 < daily-entry-rate * n-informal [
+    create-pickers 1 [
+      set picker-type "informal"
+      initialize-picker
+    ]
+  ]
+end
+
+to transition-waste-pickers 
+  if ticks > 0 and ticks mod 30 = 0 [
+    let overloaded-formal-pickers pickers with [
+      picker-type = "formal" and
+      count citizens with [assigned-picker = myself] >= informal-picker-tran-treshold
+    ]
+    
+    if any? overloaded-formal-pickers [
+      ask pickers with [picker-type = "informal"] [
+        if random-float 100 < informal-picker-tran-p [
+          set picker-type "formal"
+          set color blue
+          set rad formal-picker-rad
+          set cap formal-picker-cap
+        ]
+      ]
+    ]
+  ]
+end
+
+to entry-intermediarie
+  let df (formal-int-entry / 100) / 73
+  let di (informal-int-entry / 100) / 73
+  
+  if random-float 1 < df * count intermediaries with [int-type = "formal"] [
+    create-intermediaries 1 [
+      set int-type "formal"
+      initialize-intermediary
+    ]
+  ]
+  
+  if random-float 1 < di * count intermediaries with [int-type = "informal"] [
+    create-intermediaries 1 [
+      set int-type "informal"
+      initialize-intermediary
+    ]
+  ]
+end
+
+to transition-intermediaries  
+    if ticks > 0 and ticks mod 30 = 0 [
+    ask intermediaries with [int-type = "informal"] [
+      let total-agg (agg-cum / 30)
+      let cap-int cap
+      if total-agg >= cap-int * (informal-int-tran-threshold / 100) [
+        if random-float 100 < informal-int-tran-p [
+          set int-type "formal"
+          set color blue
+        ]
+      ]
+    ]
+  ]
+end
+
+to implement-policies
+let policy-coverage 0
+    
+  if ticks = 0 [ set policy-coverage 20 ask recyclers with [ppw-type = "pet"] [set targeted-demand? true] ]
+  if ticks = 73 [ set policy-coverage 40 ask recyclers with [ppw-type = "rigids"] [set targeted-demand? true] ]
+  if ticks = 146 [ set policy-coverage 60 ask recyclers with [ppw-type = "bags"] [set targeted-demand? true] ]
+  if ticks = 219 [ set policy-coverage 80 ask recyclers with [ppw-type = "flex"] [set targeted-demand? true] ]
+  if ticks = 292 [ set policy-coverage 100 ask recyclers with [ppw-type = "other"] [set targeted-demand? true] ]
+  
+  ask n-of max list 0 (round (policy-coverage * count citizens / 100) - count citizens with [targeted-beh?]) citizens with [not targeted-beh?] [set targeted-beh? true]
+  ask n-of max list 0 (round (policy-coverage * count pickers / 100) - count pickers with [targeted-recover?]) pickers with [not targeted-recover?] [set targeted-recover? true set targeted-for? true]
+  ask n-of max list 0 (round (policy-coverage * count intermediaries / 100) - count intermediaries with [targeted-recover?]) intermediaries with [not targeted-recover?] [set targeted-recover? true set targeted-for? true]
+  ask n-of max list 0 (round (policy-coverage * count recycling-stations / 100) - count recycling-stations with [targeted-recover?]) recycling-stations with [not targeted-recover?] [set targeted-recover? true]
+ 
+if beh-level = "low" [
+  ask citizens with [targeted-beh?] [
+    set capb 3 set opp 3 set mot 3
+    set sep-pet 96 set sep-rigids 70 set sep-bags 60 set sep-flex 55 set sep-other 50
+    set for-dis-high 25 set for-dis-medium-high 15 set for-dis-medium 10 set for-dis-medium-low 8 set for-dis-low 12
+    set learning-influence 0.3 set learning-decay 0.15 set social-influence 0.05
+    set rp-enroll-growth 7 set rp-dropout 20 ] ]
+
+if beh-level = "medium" [
+  ask citizens with [targeted-beh?] [
+    set capb 3.5 set opp 3.5 set mot 3.5
+    set sep-pet 97 set sep-rigids 80 set sep-bags 70 set sep-flex 60 set sep-other 60
+    set for-dis-high 35 set for-dis-medium-high 25 set for-dis-medium 17 set for-dis-medium-low 15 set for-dis-low 18
+    set learning-influence 0.4 set learning-decay 0.1 set social-influence 0.1
+    set rp-enroll-growth 10 set rp-dropout 15 ] ]
+
+if beh-level = "high" [
+  ask citizens with [targeted-beh?] [
+    set capb 4 set opp 4 set mot 4
+    set sep-pet 99 set sep-rigids 90 set sep-bags 80 set sep-flex 70 set sep-other 70
+    set for-dis-high 45 set for-dis-medium-high 35 set for-dis-medium 25 set for-dis-medium-low 20 set for-dis-low 26
+    set learning-influence 0.5 set learning-decay 0.05 set social-influence 0.2
+    set rp-enroll-growth 15 set rp-dropout 10 ] ]
+    
+if demand-level = "low" [
+  ask recyclers with [targeted-demand?] [
+    set rec-base-dem-pet 40000 set rec-base-dem-rigids 27500 set rec-base-dem-bags 6000 set rec-base-dem-flex 750 set rec-base-dem-other 1000
+    set rec-cap-pet 42500 set rec-cap-rigids 30000 set rec-cap-bags 8000 set rec-cap-flex 1000 set rec-cap-other 1250
+  ;  set dem-pri-sco 2 set dem-ava-sco 2   
+  ]]
+
+if demand-level = "medium" [
+  ask recyclers with [targeted-demand?] [
+    set rec-base-dem-pet 48500 set rec-base-dem-rigids 32500 set rec-base-dem-bags 7500 set rec-base-dem-flex 1000 set rec-base-dem-other 1250
+    set rec-cap-pet 50000 set rec-cap-rigids 37500 set rec-cap-bags 10000 set rec-cap-flex 1500 set rec-cap-other 1500
+ ;   set dem-pri-sco 1.5 set dem-ava-sco 1.5   
+  ]]
+
+if demand-level = "high" [
+  ask recyclers with [targeted-demand?] [
+    set rec-base-dem-pet 57500 set rec-base-dem-rigids 40000 set rec-base-dem-bags 10000 set rec-base-dem-flex 1500 set rec-base-dem-other 1750
+    set rec-cap-pet 60000 set rec-cap-rigids 45000 set rec-cap-bags 12500 set rec-cap-flex 2000 set rec-cap-other 2000
+    set dem-pri-sco 3 set dem-ava-sco 3   
+  ]]
+
+  if for-level = "low" [
+    ask intermediaries with [targeted-for?] [ set informal-int-tran-p 2 set dem-trans-int 0.92 ]
+    ask pickers with [targeted-for?] [ set informal-picker-tran-p 2 set picker-exit-p 0.8 set dem-trans-wp 0.85 ]]
+  
+  if for-level = "medium" [
+    ask intermediaries with [targeted-for?] [ set informal-int-tran-p 5 set dem-trans-int 0.95 ]
+    ask pickers with [targeted-for?] [ set informal-picker-tran-p 5 set picker-exit-p 0.5 set dem-trans-wp 0.9 ]]
+  
+  if for-level = "high" [
+    ask intermediaries with [targeted-for?] [ set informal-int-tran-p 10 set dem-trans-int 1 ]
+    ask pickers with [targeted-for?] [ set informal-picker-tran-p 10 set picker-exit-p 0.1 set dem-trans-wp 0.95 ]]
+ 
+  if recover-level = "low" [
+    ask recycling-stations with [targeted-recover?] [ set rs-exit-p 8 ]
+    ask intermediaries with [targeted-recover?] [ set int-informal-dem-flex false set int-informal-dem-other false set formal-int-cap 2500 ]
+    ask pickers with [targeted-recover?] [ set picker-informal-dem-bags false set picker-informal-dem-flex false set picker-informal-dem-other false ]
+    ask pickers with [targeted-for?] [ set formal-picker-cap 900 ] ]
+    
+  if recover-level = "medium" [
+    ask recycling-stations with [targeted-recover?] [ set rs-exit-p 5 ]
+    ask intermediaries with [targeted-recover?] [ set int-informal-dem-flex true set int-informal-dem-other true set formal-int-cap 4000 ]
+    ask pickers with [targeted-recover?] [ set picker-informal-dem-bags true set picker-informal-dem-flex true set picker-informal-dem-other true ]
+    ask pickers with [targeted-for?] [ set formal-picker-cap 1000 ] ]
+  
+  if recover-level = "high" [
+    ask recycling-stations with [targeted-recover?] [ set rs-exit-p 2 ]
+    ask intermediaries with [targeted-recover?] [ set int-informal-dem-flex true set int-informal-dem-other true set formal-int-cap 5000 ]
+    ask pickers with [targeted-recover?] [ set picker-informal-dem-bags true set picker-informal-dem-flex true set picker-informal-dem-other true ]
+    ask pickers with [targeted-for?] [ set formal-picker-cap 1100 ]]
+  
+  if recover-level = "medium" [
+    if member? ticks [0 73] [set num-rs 20 set rs-growth 2]
+    if member? ticks [146 219 292] [set num-rs 30 set rs-growth 5]]
+  
+  if recover-level = "high" [
+    if member? ticks [0 73] [set num-rs 30 set rs-growth 5]
+    if member? ticks [146 219 292] [set num-rs 40 set rs-growth 10]]
+  
+end
+
+to set-neighborhood
+  if neighborhood-type = "high" [ set pop-high 35 set pop-medium-high 35 set pop-medium 30 set pop-medium-low 0 set pop-low 0 set rp-enroll 30 set rp-participation 60 set num-rs 15 ]
+  if neighborhood-type = "medium" [ set pop-high 10 set pop-medium-high 25 set pop-medium 40 set pop-medium-low 20 set pop-low 5 set rp-enroll 10 set rp-participation 50 set num-rs 10 ]
+  if neighborhood-type = "low" [ set pop-high 0 set pop-medium-high 0 set pop-medium 25 set pop-medium-low 35 set pop-low 40 set rp-enroll 5 set rp-participation 40 set num-rs 2 ]
+end
+
+to reset-to-baseline
+  ask citizens [
+    set capb 2.6 set opp 2.6 set mot 2.6
+    set sep-pet 90 set sep-rigids 60 set sep-bags 50 set sep-flex 50 set sep-other 40
+    set for-dis-high 15 set for-dis-medium-high 10 set for-dis-medium 6 set for-dis-medium-low 5 set for-dis-low 7
+    set learning-influence 0.2 set learning-decay 0.1 set social-influence 0.01
+    set rp-enroll-growth 5 set rp-dropout 30
+  ]
+  ask recyclers [
+    set rec-base-dem-pet 32500 set rec-base-dem-rigids 22500 set rec-base-dem-bags 5000 set rec-base-dem-flex 500 set rec-base-dem-other 750
+    set rec-cap-pet 35000 set rec-cap-rigids 25000 set rec-cap-bags 6500 set rec-cap-flex 750 set rec-cap-other 1000
+    set dem-pri-sco 1 set dem-ava-sco 1
+  ]
+  ask intermediaries [ set informal-int-tran-p 1 set dem-trans-int 0.90 set int-informal-dem-flex false set int-informal-dem-other false set formal-int-cap 1500 ]
+  ask pickers [ set informal-picker-tran-p 1 set picker-exit-p 1 set dem-trans-wp 0.80 set picker-informal-dem-bags false set picker-informal-dem-flex false set picker-informal-dem-other false set formal-picker-cap 800 ]
+  ask recycling-stations [ set rs-exit-p 10 ]
+  
+  set pop-high 16 set pop-medium-high 14 set pop-medium 38 set pop-medium-low 21 set pop-low 11
+  set num-rs 10 set rs-growth 0
+end
+
+to go
+  if ticks >= num-ticks [ stop ]
+  implement-policies
+  update-population-growth
+  ask citizens [
+    generate-ppw
+    decide-separation
+    decide-disposal
+  ]
+  calculate-demand
+  collect-waste   
+  allocate-waste-to-intermediaries
+  transition-intermediaries  
+  allocate-waste-to-recyclers  
+  update-landfill
+  respond-to-demand-gap
+  remove-underused-rs
+  remove-exiting-agents
+  entry-waste-pickers
+  entry-intermediarie
+  transition-waste-pickers 
+  update-recycling-program
+  update-recycling-station 
+  tick
+end]]></code>
+  <widgets>
+    <view x="1293" wrappingAllowedX="true" y="14" frameRate="30.0" minPycor="-16" height="452" showTickCounter="true" patchSize="9.455" fontSize="10" wrappingAllowedY="true" width="452" tickCounterLabel="ticks" maxPycor="16" updateMode="1" maxPxcor="16" minPxcor="-16"></view>
+    <note x="525" y="29" backgroundDark="0" fontSize="12" width="68" markdown="false" height="33" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Bags</note>
+    <note x="758" y="29" backgroundDark="0" fontSize="12" width="68" markdown="false" height="33" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Others</note>
+    <note x="289" y="29" backgroundDark="0" fontSize="12" width="69" markdown="false" height="35" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">PET</note>
+    <note x="408" y="29" backgroundDark="0" fontSize="12" width="68" markdown="false" height="33" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Rigids</note>
+    <note x="290" y="3" backgroundDark="0" fontSize="12" width="255" markdown="false" height="23" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">PPW composition (%)</note>
+    <note x="643" y="29" backgroundDark="0" fontSize="12" width="68" markdown="false" height="33" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Flexibles</note>
+    <slider x="18" step="1" y="71" max="100" display="pop-high" height="37" min="0" direction="Horizontal" default="35.0" variable="pop-high" width="103" sizeVersion="0"></slider>
+    <slider x="18" step="1" y="128" max="100" display="pop-medium-high" height="34" min="0" direction="Horizontal" default="35.0" variable="pop-medium-high" width="102" sizeVersion="0"></slider>
+    <slider x="18" step="1" y="182" max="100" display="pop-medium" height="33" min="0" direction="Horizontal" default="30.0" variable="pop-medium" width="102" sizeVersion="0"></slider>
+    <slider x="18" step="1" y="235" max="100" display="pop-medium-low" height="33" min="0" direction="Horizontal" default="0.0" variable="pop-medium-low" width="101" sizeVersion="0"></slider>
+    <slider x="18" step="1" y="286" max="100" display="pop-low" height="33" min="0" direction="Horizontal" default="0.0" variable="pop-low" width="102" sizeVersion="0"></slider>
+    <slider x="154" step="1" y="71" max="500" display="gen-high" height="33" min="0" direction="Horizontal" default="232.0" variable="gen-high" width="106" sizeVersion="0"></slider>
+    <slider x="154" step="1" y="125" max="500" display="gen-medium-high" height="33" min="0" direction="Horizontal" default="202.0" variable="gen-medium-high" width="106" sizeVersion="0"></slider>
+    <slider x="154" step="1" y="179" max="500" display="gen-medium" height="33" min="0" direction="Horizontal" default="176.0" variable="gen-medium" width="108" sizeVersion="0"></slider>
+    <slider x="154" step="1" y="233" max="500" display="gen-medium-low" height="33" min="0" direction="Horizontal" default="158.0" variable="gen-medium-low" width="106" sizeVersion="0"></slider>
+    <slider x="154" step="1" y="286" max="500" display="gen-low" height="33" min="0" direction="Horizontal" default="140.0" variable="gen-low" width="106" sizeVersion="0"></slider>
+    <slider x="640" step="1" y="179" max="100" display="com-medium-flex" height="33" min="0" direction="Horizontal" default="5.0" variable="com-medium-flex" width="106" sizeVersion="0"></slider>
+    <slider x="642" step="1" y="233" max="100" display="com-medium-low-flex" height="33" min="0" direction="Horizontal" default="5.0" variable="com-medium-low-flex" width="102" sizeVersion="0"></slider>
+    <slider x="638" step="1" y="327" max="100" display="sep-flex" height="33" min="0" direction="Horizontal" default="50.0" variable="sep-flex" width="106" sizeVersion="0"></slider>
+    <slider x="640" step="1" y="286" max="100" display="com-low-flex" height="33" min="0" direction="Horizontal" default="1.0" variable="com-low-flex" width="104" sizeVersion="0"></slider>
+    <slider x="862" step="1" y="125" max="100" display="for-dis-medium-high" height="33" min="0" direction="Horizontal" default="10.0" variable="for-dis-medium-high" width="102" sizeVersion="0"></slider>
+    <slider x="862" step="1" y="179" max="100" display="for-dis-medium" height="33" min="0" direction="Horizontal" default="6.0" variable="for-dis-medium" width="104" sizeVersion="0"></slider>
+    <slider x="862" step="1" y="233" max="100" display="for-dis-medium-low" height="33" min="0" direction="Horizontal" default="5.0" variable="for-dis-medium-low" width="108" sizeVersion="0"></slider>
+    <slider x="862" step="1" y="286" max="100" display="for-dis-low" height="33" min="0" direction="Horizontal" default="7.0" variable="for-dis-low" width="110" sizeVersion="0"></slider>
+    <note x="862" y="324" backgroundDark="0" fontSize="12" width="96" markdown="false" height="40" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Separation
+rate (%)</note>
+    <slider x="992" step="1" y="71" max="100" display="col-res-high" height="33" min="0" direction="Horizontal" default="65.0" variable="col-res-high" width="104" sizeVersion="0"></slider>
+    <slider x="992" step="1" y="125" max="100" display="col-res-medium-high" height="33" min="0" direction="Horizontal" default="60.0" variable="col-res-medium-high" width="104" sizeVersion="0"></slider>
+    <slider x="992" step="1" y="179" max="100" display="col-res-medium" height="33" min="0" direction="Horizontal" default="50.0" variable="col-res-medium" width="104" sizeVersion="0"></slider>
+    <slider x="992" step="1" y="233" max="100" display="col-res-medium-low" height="33" min="0" direction="Horizontal" default="45.0" variable="col-res-medium-low" width="106" sizeVersion="0"></slider>
+    <slider x="992" step="1" y="286" max="100" display="col-res-low" height="33" min="0" direction="Horizontal" default="0.0" variable="col-res-low" width="108" sizeVersion="0"></slider>
+    <note x="991" y="10" backgroundDark="0" fontSize="12" width="129" markdown="false" height="55" textColorDark="-1" textColorLight="-16777216" backgroundLight="787213100">WASTE PICKERS
+Max residual collection rate</note>
+    <note x="145" y="30" backgroundDark="0" fontSize="12" width="143" markdown="false" height="41" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">PPW generation 
+(kg/day)</note>
+    <note x="853" y="373" backgroundDark="0" fontSize="12" width="136" markdown="false" height="26" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Demand variables</note>
+    <slider x="22" step="1" y="370" max="1000" display="num-citizens" height="35" min="0" direction="Horizontal" default="1000.0" variable="num-citizens" width="115" sizeVersion="0"></slider>
+    <slider x="148" step="0.1" y="370" max="1" display="citizen-entry" height="35" min="0" direction="Horizontal" default="0.7" variable="citizen-entry" width="110" sizeVersion="0"></slider>
+    <note x="19" y="329" backgroundDark="0" fontSize="12" width="119" markdown="false" height="39" textColorDark="-1" textColorLight="-16777216" backgroundLight="699438792">CITIZENS
+Demographics
+</note>
+    <note x="1128" y="15" backgroundDark="0" fontSize="12" width="138" markdown="false" height="52" textColorDark="-1" textColorLight="-16777216" backgroundLight="699438792">CITIZENS</note>
+    <slider x="1129" step="1" y="99" max="100" display="rp-enroll" height="35" min="0" direction="Horizontal" default="30.0" variable="rp-enroll" width="132" sizeVersion="0"></slider>
+    <slider x="1129" step="1" y="182" max="100" display="rp-participation" height="35" min="0" direction="Horizontal" default="60.0" variable="rp-participation" width="132" sizeVersion="0"></slider>
+    <slider x="1132" step="1" y="222" max="100" display="rp-dropout" height="35" min="0" direction="Horizontal" default="30.0" variable="rp-dropout" width="132" sizeVersion="0"></slider>
+    <input x="1650" multiline="false" y="479" height="60" variable="num-ticks" type="number" width="100">365.0</input>
+    <note x="20" y="28" backgroundDark="0" fontSize="12" width="123" markdown="false" height="42" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Pop distribution 
+(%)
+</note>
+    <slider x="280" step="1" y="286" max="100" display="com-low-pet" height="33" min="0" direction="Horizontal" default="20.0" variable="com-low-pet" width="108" sizeVersion="0"></slider>
+    <slider x="280" step="1" y="327" max="100" display="sep-pet" height="33" min="0" direction="Horizontal" default="90.0" variable="sep-pet" width="112" sizeVersion="0"></slider>
+    <slider x="280" step="1" y="490" max="100" display="formal-rec-cap-pet" height="33" min="0" direction="Horizontal" default="100.0" variable="formal-rec-cap-pet" width="112" sizeVersion="0"></slider>
+    <slider x="404" step="1" y="286" max="100" display="com-low-rigids" height="33" min="0" direction="Horizontal" default="30.0" variable="com-low-rigids" width="102" sizeVersion="0"></slider>
+    <slider x="404" step="1" y="327" max="100" display="sep-rigids" height="33" min="0" direction="Horizontal" default="60.0" variable="sep-rigids" width="102" sizeVersion="0"></slider>
+    <slider x="404" step="1" y="490" max="100" display="formal-rec-cap-rigids" height="33" min="0" direction="Horizontal" default="50.0" variable="formal-rec-cap-rigids" width="102" sizeVersion="0"></slider>
+    <slider x="524" step="1" y="179" max="100" display="com-medium-bags" height="33" min="0" direction="Horizontal" default="20.0" variable="com-medium-bags" width="104" sizeVersion="0"></slider>
+    <slider x="520" step="1" y="233" max="100" display="com-medium-low-bags" height="33" min="0" direction="Horizontal" default="20.0" variable="com-medium-low-bags" width="110" sizeVersion="0"></slider>
+    <slider x="522" step="1" y="286" max="100" display="com-low-bags" height="33" min="0" direction="Horizontal" default="20.0" variable="com-low-bags" width="110" sizeVersion="0"></slider>
+    <slider x="522" step="1" y="327" max="100" display="sep-bags" height="33" min="0" direction="Horizontal" default="50.0" variable="sep-bags" width="106" sizeVersion="0"></slider>
+    <slider x="516" step="1" y="491" max="100" display="formal-rec-cap-bags" height="33" min="0" direction="Horizontal" default="50.0" variable="formal-rec-cap-bags" width="114" sizeVersion="0"></slider>
+    <slider x="640" step="1" y="492" max="100" display="formal-rec-cap-flex" height="33" min="0" direction="Horizontal" default="100.0" variable="formal-rec-cap-flex" width="108" sizeVersion="0"></slider>
+    <slider x="754" step="1" y="489" max="100" display="formal-rec-cap-other" height="34" min="0" direction="Horizontal" default="100.0" variable="formal-rec-cap-other" width="103" sizeVersion="0"></slider>
+    <monitor x="758" precision="17" y="71" height="46" fontSize="11" display="com-high-other" width="86" sizeVersion="0">100 - (com-high-pet + com-high-rigids + com-high-bags + com-high-flex)</monitor>
+    <monitor x="758" precision="17" y="122" height="45" fontSize="11" display="com-medium-high-other" width="85" sizeVersion="0">100 - (com-medium-high-pet + com-medium-high-rigids + com-medium-high-bags + com-medium-high-flex)</monitor>
+    <monitor x="758" precision="17" y="173" height="45" fontSize="11" display="com-medium-other" width="85" sizeVersion="0">100 - (com-medium-pet + com-medium-rigids + com-medium-bags + com-medium-flex)</monitor>
+    <monitor x="758" precision="17" y="224" height="45" fontSize="11" display="com-medium-low-other" width="85" sizeVersion="0">100 - (com-medium-low-pet + com-medium-low-rigids + com-medium-low-bags + com-medium-low-flex)</monitor>
+    <monitor x="758" precision="17" y="274" height="45" fontSize="11" display="com-low-other" width="85" sizeVersion="0">100 - (com-low-pet + com-low-rigids + com-low-bags + com-low-flex)</monitor>
+    <slider x="759" step="1" y="327" max="100" display="sep-other" height="33" min="0" direction="Horizontal" default="40.0" variable="sep-other" width="92" sizeVersion="0"></slider>
+    <note x="179" y="492" backgroundDark="0" fontSize="12" width="110" markdown="false" height="33" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Formality %</note>
+    <note x="7" y="754" backgroundDark="0" fontSize="12" width="1274" markdown="false" height="28" textColorDark="-1" textColorLight="-16777216" backgroundLight="1003973768">INTERMEDIARIES</note>
+    <note x="82" y="553" backgroundDark="0" fontSize="12" width="90" markdown="false" height="27" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Number</note>
+    <slider x="80" step="10" y="657" max="100" display="num-informal-pickers" height="33" min="0" direction="Horizontal" default="70.0" variable="num-informal-pickers" width="98" sizeVersion="0"></slider>
+    <switch x="285" y="618" height="38" on="true" variable="picker-formal-dem-pet" display="picker-formal-dem-pet" width="100" sizeVersion="0"></switch>
+    <slider x="1065" step="1" y="716" max="100" display="informal-picker-tran-p" height="33" min="0" direction="Horizontal" default="1.0" variable="informal-picker-tran-p" width="92" sizeVersion="0"></slider>
+    <slider x="1179" step="10" y="616" max="100" display="formal-picker-exit" height="33" min="0" direction="Horizontal" default="200.0" variable="formal-picker-exit" width="92" sizeVersion="0"></slider>
+    <slider x="962" step="1" y="668" max="100" display="informal-picker-entry" height="33" min="0" direction="Horizontal" default="5.0" variable="informal-picker-entry" width="92" sizeVersion="0"></slider>
+    <slider x="1179" step="10" y="668" max="100" display="informal-picker-exit" height="33" min="0" direction="Horizontal" default="800.0" variable="informal-picker-exit" width="92" sizeVersion="0"></slider>
+    <slider x="861" step="100" y="667" max="20000" display="informal-picker-cap" height="33" min="0" direction="Horizontal" default="10000.0" variable="informal-picker-cap" width="92" sizeVersion="0"></slider>
+    <slider x="1062" step="10" y="668" max="200" display="informal-picker-tran-treshold" height="33" min="0" direction="Horizontal" default="5.0" variable="informal-picker-tran-treshold" width="92" sizeVersion="0"></slider>
+    <slider x="1181" step="1" y="714" max="50" display="picker-exit-p" height="33" min="0" direction="Horizontal" default="1.0" variable="picker-exit-p" width="92" sizeVersion="0"></slider>
+    <switch x="283" y="661" height="39" on="true" variable="picker-informal-dem-pet" display="picker-informal-dem-pet" width="100" sizeVersion="0"></switch>
+    <switch x="399" y="617" height="39" on="true" variable="picker-formal-dem-rigids" display="picker-formal-dem-rigids" width="100" sizeVersion="0"></switch>
+    <switch x="399" y="663" height="40" on="true" variable="picker-informal-dem-rigids" display="picker-informal-dem-rigids" width="100" sizeVersion="0"></switch>
+    <switch x="634" y="663" height="40" on="false" variable="picker-informal-dem-flex" display="picker-informal-dem-flex" width="100" sizeVersion="0"></switch>
+    <switch x="512" y="617" height="39" on="true" variable="picker-formal-dem-bags" display="picker-formal-dem-bags" width="100" sizeVersion="0"></switch>
+    <switch x="512" y="664" height="40" on="false" variable="picker-informal-dem-bags" display="picker-informal-dem-bags" width="100" sizeVersion="0"></switch>
+    <switch x="634" y="617" height="39" on="true" variable="picker-formal-dem-flex" display="picker-formal-dem-flex" width="100" sizeVersion="0"></switch>
+    <switch x="744" y="614" height="39" on="true" variable="picker-formal-dem-other" display="picker-formal-dem-other" width="100" sizeVersion="0"></switch>
+    <switch x="745" y="663" height="40" on="false" variable="picker-informal-dem-other" display="picker-informal-dem-other" width="100" sizeVersion="0"></switch>
+    <switch x="522" y="831" height="40" on="true" variable="int-informal-dem-bags" display="int-informal-dem-bags" width="113" sizeVersion="0"></switch>
+    <switch x="755" y="833" height="40" on="false" variable="int-informal-dem-other" display="int-informal-dem-other" width="113" sizeVersion="0"></switch>
+    <switch x="755" y="788" height="39" on="true" variable="int-formal-dem-other" display="int-formal-dem-other" width="113" sizeVersion="0"></switch>
+    <switch x="641" y="830" height="40" on="false" variable="int-informal-dem-flex" display="int-informal-dem-flex" width="113" sizeVersion="0"></switch>
+    <switch x="641" y="789" height="39" on="true" variable="int-formal-dem-flex" display="int-formal-dem-flex" width="113" sizeVersion="0"></switch>
+    <switch x="522" y="788" height="39" on="true" variable="int-formal-dem-bags" display="int-formal-dem-bags" width="113" sizeVersion="0"></switch>
+    <note x="3" y="782" backgroundDark="0" fontSize="12" width="67" markdown="false" height="37" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Formal</note>
+    <note x="0" y="831" backgroundDark="0" fontSize="12" width="77" markdown="false" height="37" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Informal</note>
+    <note x="0" y="661" backgroundDark="0" fontSize="12" width="77" markdown="false" height="37" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Informal</note>
+    <slider x="187" step="1" y="654" max="50" display="informal-picker-rad" height="33" min="0" direction="Horizontal" default="12.0" variable="informal-picker-rad" width="92" sizeVersion="0"></slider>
+    <slider x="81" step="1" y="614" max="100" display="num-formal-pickers" height="33" min="0" direction="Horizontal" default="35.0" variable="num-formal-pickers" width="92" sizeVersion="0"></slider>
+    <slider x="182" step="1" y="614" max="50" display="formal-picker-rad" height="33" min="0" direction="Horizontal" default="10.0" variable="formal-picker-rad" width="92" sizeVersion="0"></slider>
+    <note x="0" y="579" backgroundDark="0" fontSize="12" width="1273" markdown="false" height="32" textColorDark="-1" textColorLight="-16777216" backgroundLight="787213100">WASTE PICKERS</note>
+    <switch x="272" y="831" height="39" on="true" variable="int-informal-dem-pet" display="int-informal-dem-pet" width="113" sizeVersion="0"></switch>
+    <switch x="397" y="832" height="42" on="true" variable="int-informal-dem-rigids" display="int-informal-dem-rigids" width="113" sizeVersion="0"></switch>
+    <switch x="397" y="789" height="39" on="true" variable="int-formal-dem-rigids" display="int-formal-dem-rigids" width="113" sizeVersion="0"></switch>
+    <switch x="272" y="787" height="38" on="true" variable="int-formal-dem-pet" display="int-formal-dem-pet" width="113" sizeVersion="0"></switch>
+    <slider x="873" step="1000" y="792" max="10000" display="formal-int-cap" height="33" min="0" direction="Horizontal" default="1500.0" variable="formal-int-cap" width="92" sizeVersion="0"></slider>
+    <slider x="1068" step="1" y="792" max="100" display="informal-int-tran-threshold" height="33" min="0" direction="Horizontal" default="95.0" variable="informal-int-tran-threshold" width="92" sizeVersion="0"></slider>
+    <slider x="873" step="500" y="834" max="10000" display="informal-int-cap" height="33" min="0" direction="Horizontal" default="3500.0" variable="informal-int-cap" width="92" sizeVersion="0"></slider>
+    <slider x="966" step="1" y="792" max="100" display="formal-int-entry" height="33" min="0" direction="Horizontal" default="5.0" variable="formal-int-entry" width="92" sizeVersion="0"></slider>
+    <slider x="968" step="1" y="829" max="100" display="informal-int-entry" height="33" min="0" direction="Horizontal" default="5.0" variable="informal-int-entry" width="92" sizeVersion="0"></slider>
+    <slider x="868" step="1" y="424" max="5" display="dem-pri-sco" height="33" min="1" direction="Horizontal" default="1.0" variable="dem-pri-sco" width="108" sizeVersion="0"></slider>
+    <slider x="981" step="1" y="423" max="5" display="dem-ava-sco" height="33" min="1" direction="Horizontal" default="1.0" variable="dem-ava-sco" width="110" sizeVersion="0"></slider>
+    <slider x="1104" step="1" y="423" max="5" display="dem-qua-sco" height="33" min="1" direction="Horizontal" default="1.0" variable="dem-qua-sco" width="114" sizeVersion="0"></slider>
+    <note x="1220" y="425" backgroundDark="0" fontSize="12" width="62" markdown="false" height="28" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Score</note>
+    <note x="1216" y="469" backgroundDark="0" fontSize="12" width="74" markdown="false" height="28" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Coefficient</note>
+    <slider x="1108" step="0.05" y="465" max="1" display="dem-qua" height="33" min="0" direction="Horizontal" default="0.25" variable="dem-qua" width="114" sizeVersion="0"></slider>
+    <slider x="985" step="0.05" y="465" max="1" display="dem-ava" height="33" min="0" direction="Horizontal" default="0.25" variable="dem-ava" width="110" sizeVersion="0"></slider>
+    <slider x="754" step="50" y="408" max="5000" display="rec-base-dem-other" height="34" min="0" direction="Horizontal" default="750.0" variable="rec-base-dem-other" width="103" sizeVersion="0"></slider>
+    <slider x="640" step="50" y="407" max="5000" display="rec-base-dem-flex" height="33" min="0" direction="Horizontal" default="500.0" variable="rec-base-dem-flex" width="108" sizeVersion="0"></slider>
+    <slider x="518" step="100" y="407" max="10000" display="rec-base-dem-bags" height="33" min="0" direction="Horizontal" default="5000.0" variable="rec-base-dem-bags" width="112" sizeVersion="0"></slider>
+    <slider x="404" step="100" y="407" max="50000" display="rec-base-dem-rigids" height="33" min="0" direction="Horizontal" default="22500.0" variable="rec-base-dem-rigids" width="102" sizeVersion="0"></slider>
+    <slider x="280" step="100" y="407" max="50000" display="rec-base-dem-pet" height="33" min="0" direction="Horizontal" default="32500.0" variable="rec-base-dem-pet" width="112" sizeVersion="0"></slider>
+    <slider x="280" step="100" y="447" max="50000" display="rec-cap-pet" height="33" min="0" direction="Horizontal" default="35000.0" variable="rec-cap-pet" width="112" sizeVersion="0"></slider>
+    <slider x="404" step="100" y="447" max="50000" display="rec-cap-rigids" height="33" min="0" direction="Horizontal" default="25000.0" variable="rec-cap-rigids" width="102" sizeVersion="0"></slider>
+    <slider x="518" step="500" y="447" max="10000" display="rec-cap-bags" height="33" min="0" direction="Horizontal" default="6500.0" variable="rec-cap-bags" width="112" sizeVersion="0"></slider>
+    <slider x="640" step="50" y="447" max="2000" display="rec-cap-flex" height="33" min="0" direction="Horizontal" default="750.0" variable="rec-cap-flex" width="108" sizeVersion="0"></slider>
+    <slider x="754" step="50" y="448" max="5000" display="rec-cap-other" height="34" min="0" direction="Horizontal" default="1000.0" variable="rec-cap-other" width="103" sizeVersion="0"></slider>
+    <note x="865" y="404" backgroundDark="0" fontSize="12" width="90" markdown="false" height="25" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Price</note>
+    <note x="986" y="404" backgroundDark="0" fontSize="12" width="98" markdown="false" height="23" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Availability
+</note>
+    <note x="1107" y="405" backgroundDark="0" fontSize="12" width="108" markdown="false" height="23" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Quality</note>
+    <slider x="1071" step="1" y="834" max="100" display="informal-int-tran-p" height="33" min="0" direction="Horizontal" default="1.0" variable="informal-int-tran-p" width="92" sizeVersion="0"></slider>
+    <button x="1519" y="492" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="55">setup</button>
+    <button x="1586" y="492" height="40" disableUntilTicks="false" forever="true" kind="Observer" width="55">go</button>
+    <note x="282" y="373" backgroundDark="0" fontSize="12" width="931" markdown="false" height="28" textColorDark="-1" textColorLight="-16777216" backgroundLight="1389806515">RECYCLING SECTOR</note>
+    <slider x="280" step="1" y="179" max="100" display="com-medium-pet" height="36" min="0" direction="Horizontal" default="30.0" variable="com-medium-pet" width="106" sizeVersion="0"></slider>
+    <slider x="280" step="1" y="235" max="100" display="com-medium-low-pet" height="33" min="0" direction="Horizontal" default="20.0" variable="com-medium-low-pet" width="108" sizeVersion="0"></slider>
+    <slider x="405" step="1" y="230" max="100" display="com-medium-low-rigids" height="38" min="0" direction="Horizontal" default="30.0" variable="com-medium-low-rigids" width="100" sizeVersion="0"></slider>
+    <slider x="404" step="1" y="177" max="100" display="com-medium-rigids" height="33" min="0" direction="Horizontal" default="30.0" variable="com-medium-rigids" width="102" sizeVersion="0"></slider>
+    <slider x="404" step="1" y="71" max="100" display="com-high-rigids" height="33" min="0" direction="Horizontal" default="30.0" variable="com-high-rigids" width="100" sizeVersion="0"></slider>
+    <slider x="522" step="1" y="71" max="100" display="com-high-bags" height="33" min="0" direction="Horizontal" default="20.0" variable="com-high-bags" width="104" sizeVersion="0"></slider>
+    <slider x="642" step="1" y="71" max="100" display="com-high-flex" height="33" min="0" direction="Horizontal" default="5.0" variable="com-high-flex" width="98" sizeVersion="0"></slider>
+    <slider x="280" step="1" y="71" max="100" display="com-high-pet" height="35" min="0" direction="Horizontal" default="40.0" variable="com-high-pet" width="104" sizeVersion="0"></slider>
+    <slider x="280" step="1" y="126" max="100" display="com-medium-high-pet" height="33" min="0" direction="Horizontal" default="30.0" variable="com-medium-high-pet" width="104" sizeVersion="0"></slider>
+    <slider x="405" step="1" y="124" max="100" display="com-medium-high-rigids" height="33" min="0" direction="Horizontal" default="30.0" variable="com-medium-high-rigids" width="100" sizeVersion="0"></slider>
+    <slider x="522" step="1" y="125" max="100" display="com-medium-high-bags" height="33" min="0" direction="Horizontal" default="20.0" variable="com-medium-high-bags" width="106" sizeVersion="0"></slider>
+    <slider x="642" step="1" y="125" max="100" display="com-medium-high-flex" height="33" min="0" direction="Horizontal" default="5.0" variable="com-medium-high-flex" width="102" sizeVersion="0"></slider>
+    <note x="9" y="616" backgroundDark="0" fontSize="12" width="67" markdown="false" height="37" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Formal</note>
+    <slider x="73" step="1" y="785" max="50" display="num-formal-int" height="33" min="0" direction="Horizontal" default="5.0" variable="num-formal-int" width="92" sizeVersion="0"></slider>
+    <note x="187" y="448" backgroundDark="0" fontSize="12" width="110" markdown="false" height="35" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Capacity</note>
+    <slider x="1128" step="1" y="139" max="100" display="rp-enroll-growth" height="35" min="0" direction="Horizontal" default="5.0" variable="rp-enroll-growth" width="135" sizeVersion="0"></slider>
+    <note x="5" y="911" backgroundDark="0" fontSize="12" width="612" markdown="false" height="25" textColorDark="-1" textColorLight="-16777216" backgroundLight="699438792">CITIZENS</note>
+    <slider x="487" step="0.05" y="943" max="1" display="social-influence" height="34" min="0" direction="Horizontal" default="0.01" variable="social-influence" width="130" sizeVersion="0"></slider>
+    <slider x="389" step="0.1" y="945" max="1" display="social-p" height="33" min="0" direction="Horizontal" default="0.1" variable="social-p" width="92" sizeVersion="0"></slider>
+    <slider x="296" step="1" y="943" max="5" display="social-k" height="33" min="0" direction="Horizontal" default="5.0" variable="social-k" width="92" sizeVersion="0"></slider>
+    <note x="297" y="915" backgroundDark="0" fontSize="12" width="165" markdown="false" height="24" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Social network
+</note>
+    <slider x="65" step="0.1" y="943" max="1" display="learning-influence" height="33" min="0" direction="Horizontal" default="0.2" variable="learning-influence" width="117" sizeVersion="0"></slider>
+    <note x="0" y="943" backgroundDark="0" fontSize="12" width="116" markdown="false" height="26" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Learning
+</note>
+    <note x="661" y="942" backgroundDark="0" fontSize="12" width="100" markdown="false" height="29" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Number</note>
+    <slider x="850" step="1" y="980" max="100" display="rs-opp-p" height="33" min="0" direction="Horizontal" default="20.0" variable="rs-opp-p" width="92" sizeVersion="0"></slider>
+    <slider x="734" step="0.1" y="980" max="2" display="rs-opp-effect" height="35" min="1" direction="Horizontal" default="1.2" variable="rs-opp-effect" width="113" sizeVersion="0"></slider>
+    <slider x="843" step="1" y="942" max="100" display="rs-growth" height="35" min="0" direction="Horizontal" default="0.0" variable="rs-growth" width="98" sizeVersion="0"></slider>
+    <slider x="733" step="1" y="942" max="50" display="num-rs" height="33" min="0" direction="Horizontal" default="15.0" variable="num-rs" width="106" sizeVersion="0"></slider>
+    <slider x="952" step="1" y="941" max="50" display="rs-rad" height="33" min="0" direction="Horizontal" default="3.0" variable="rs-rad" width="92" sizeVersion="0"></slider>
+    <slider x="1150" step="1" y="979" max="100" display="rs-medium-use" height="33" min="0" direction="Horizontal" default="50.0" variable="rs-medium-use" width="129" sizeVersion="0"></slider>
+    <slider x="1050" step="1" y="979" max="100" display="rs-exit" height="33" min="0" direction="Horizontal" default="10.0" variable="rs-exit" width="92" sizeVersion="0"></slider>
+    <slider x="1151" step="1" y="941" max="100" display="rs-high-use" height="33" min="0" direction="Horizontal" default="75.0" variable="rs-high-use" width="128" sizeVersion="0"></slider>
+    <slider x="1051" step="1" y="941" max="100" display="rs-exit-p" height="33" min="0" direction="Horizontal" default="10.0" variable="rs-exit-p" width="92" sizeVersion="0"></slider>
+    <slider x="1149" step="1" y="1025" max="100" display="rs-low-use" height="33" min="0" direction="Horizontal" default="25.0" variable="rs-low-use" width="130" sizeVersion="0"></slider>
+    <slider x="1180" step="100" y="787" max="2000" display="formal-int-exit" height="33" min="0" direction="Horizontal" default="2500.0" variable="formal-int-exit" width="92" sizeVersion="0"></slider>
+    <slider x="1180" step="1" y="874" max="100" display="int-exit-p" height="33" min="0" direction="Horizontal" default="0.1" variable="int-exit-p" width="92" sizeVersion="0"></slider>
+    <slider x="1180" step="100" y="832" max="2000" display="informal-int-exit" height="33" min="0" direction="Horizontal" default="700.0" variable="informal-int-exit" width="92" sizeVersion="0"></slider>
+    <note x="106" y="410" backgroundDark="0" fontSize="12" width="193" markdown="false" height="31" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Industry baseline demand</note>
+    <slider x="862" step="1" y="71" max="100" display="for-dis-high" height="33" min="0" direction="Horizontal" default="15.0" variable="for-dis-high" width="102" sizeVersion="0"></slider>
+    <note x="844" y="30" backgroundDark="0" fontSize="12" width="125" markdown="false" height="39" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Formal disposal probability (%)</note>
+    <note x="20" y="3" backgroundDark="0" fontSize="12" width="961" markdown="false" height="65" textColorDark="-1" textColorLight="-16777216" backgroundLight="699438792">CITIZENS</note>
+    <note x="969" y="553" backgroundDark="0" fontSize="12" width="98" markdown="false" height="31" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Entry rate</note>
+    <note x="1064" y="553" backgroundDark="0" fontSize="12" width="121" markdown="false" height="31" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Transition rules</note>
+    <note x="170" y="554" backgroundDark="0" fontSize="12" width="146" markdown="false" height="28" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Detection radius</note>
+    <note x="1183" y="553" backgroundDark="0" fontSize="12" width="99" markdown="false" height="29" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Exit rules</note>
+    <note x="655" y="913" backgroundDark="0" fontSize="12" width="626" markdown="false" height="25" textColorDark="-1" textColorLight="-16777216" backgroundLight="-1191199">RECYCLING STATION</note>
+    <note x="955" y="915" backgroundDark="0" fontSize="12" width="92" markdown="false" height="23" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Radius effect</note>
+    <note x="1153" y="916" backgroundDark="0" fontSize="12" width="57" markdown="false" height="28" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Usage</note>
+    <note x="1050" y="915" backgroundDark="0" fontSize="12" width="81" markdown="false" height="26" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Exit rules</note>
+    <slider x="183" step="0.05" y="943" max="1" display="learning-decay" height="33" min="0" direction="Horizontal" default="0.1" variable="learning-decay" width="108" sizeVersion="0"></slider>
+    <slider x="318" step="0.1" y="1009" max="1" display="comb-sco-sd" height="33" min="0" direction="Horizontal" default="0.3" variable="comb-sco-sd" width="108" sizeVersion="0"></slider>
+    <slider x="440" step="0.1" y="1011" max="1" display="comb-inc-influence" height="33" min="0" direction="Horizontal" default="0.3" variable="comb-inc-influence" width="108" sizeVersion="0"></slider>
+    <note x="4" y="984" backgroundDark="0" fontSize="12" width="170" markdown="false" height="26" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Mean COM-B scores
+</note>
+    <note x="315" y="986" backgroundDark="0" fontSize="12" width="205" markdown="false" height="26" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">COM-B scores parameters
+</note>
+    <slider x="4" step="0.1" y="1009" max="5" display="capb-sco" height="33" min="0" direction="Horizontal" default="2.6" variable="capb-sco" width="93" sizeVersion="0"></slider>
+    <slider x="104" step="0.1" y="1009" max="5" display="opp-sco" height="33" min="0" direction="Horizontal" default="2.6" variable="opp-sco" width="92" sizeVersion="0"></slider>
+    <slider x="205" step="0.1" y="1009" max="5" display="mot-sco" height="33" min="0" direction="Horizontal" default="2.6" variable="mot-sco" width="92" sizeVersion="0"></slider>
+    <slider x="77" step="1" y="829" max="50" display="num-informal-int" height="33" min="0" direction="Horizontal" default="15.0" variable="num-informal-int" width="92" sizeVersion="0"></slider>
+    <slider x="560" step="0.1" y="1011" max="20" display="sep-log-threshold" height="33" min="0" direction="Horizontal" default="10.0" variable="sep-log-threshold" width="92" sizeVersion="0"></slider>
+    <slider x="1442" step="0.05" y="860" max="1" display="dem-trans-int" height="37" min="0" direction="Horizontal" default="0.9" variable="dem-trans-int" width="103" sizeVersion="0"></slider>
+    <slider x="1329" step="0.1" y="860" max="1" display="dem-trans-wp" height="37" min="0" direction="Horizontal" default="0.8" variable="dem-trans-wp" width="103" sizeVersion="0"></slider>
+    <note x="1317" y="809" backgroundDark="0" fontSize="12" width="254" markdown="false" height="29" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Demand transmission factor</note>
+    <note x="1444" y="835" backgroundDark="0" fontSize="12" width="124" markdown="false" height="39" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Intermediaries
+</note>
+    <note x="1315" y="834" backgroundDark="0" fontSize="12" width="122" markdown="false" height="30" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Waste pickers</note>
+    <slider x="1327" step="0.1" y="937" max="2" display="dem-resp-wp" height="34" min="0" direction="Horizontal" default="1.2" variable="dem-resp-wp" width="104" sizeVersion="0"></slider>
+    <slider x="1472" step="0.1" y="1017" max="2" display="dem-resp-lower-limit-int" height="35" min="0" direction="Horizontal" default="0.5" variable="dem-resp-lower-limit-int" width="132" sizeVersion="0"></slider>
+    <slider x="1620" step="0.1" y="1015" max="2" display="dem-resp-lower-limit-rec" height="35" min="0" direction="Horizontal" default="0.5" variable="dem-resp-lower-limit-rec" width="132" sizeVersion="0"></slider>
+    <slider x="1617" step="0.1" y="974" max="100" display="dem-resp-upper-limit-rec" height="36" min="0" direction="Horizontal" default="1.5" variable="dem-resp-upper-limit-rec" width="133" sizeVersion="0"></slider>
+    <slider x="1619" step="0.1" y="937" max="2" display="dem-resp-rec" height="33" min="0" direction="Horizontal" default="1.2" variable="dem-resp-rec" width="102" sizeVersion="0"></slider>
+    <slider x="1474" step="0.1" y="977" max="100" display="dem-resp-upper-limit-int" height="36" min="0" direction="Horizontal" default="1.5" variable="dem-resp-upper-limit-int" width="133" sizeVersion="0"></slider>
+    <slider x="1474" step="0.1" y="939" max="2" display="dem-resp-int" height="33" min="0" direction="Horizontal" default="1.1" variable="dem-resp-int" width="102" sizeVersion="0"></slider>
+    <slider x="1327" step="1" y="977" max="100" display="dem-resp-upper-limit-wp" height="36" min="0" direction="Horizontal" default="1.5" variable="dem-resp-upper-limit-wp" width="133" sizeVersion="0"></slider>
+    <slider x="1327" step="0.1" y="1020" max="2" display="dem-resp-lower-limit-wp" height="35" min="0" direction="Horizontal" default="0.5" variable="dem-resp-lower-limit-wp" width="132" sizeVersion="0"></slider>
+    <note x="1317" y="902" backgroundDark="0" fontSize="12" width="153" markdown="false" height="29" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Demand response</note>
+    <note x="1605" y="837" backgroundDark="0" fontSize="12" width="125" markdown="false" height="32" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Recycl. sector
+
+</note>
+    <slider x="872" step="0.1" y="466" max="1" display="dem-pri" height="33" min="0" direction="Horizontal" default="0.5" variable="dem-pri" width="108" sizeVersion="0"></slider>
+    <note x="1122" y="69" backgroundDark="0" fontSize="12" width="154" markdown="false" height="30" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Recycling program</note>
+    <note x="657" y="975" backgroundDark="0" fontSize="12" width="80" markdown="false" height="43" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Opp effect</note>
+    <slider x="154" step="1" y="327" max="100" display="gen-rate" height="33" min="0" direction="Horizontal" default="2.3" variable="gen-rate" width="114" sizeVersion="0"></slider>
+    <slider x="1609" step="0.01" y="862" max="1.2" display="dem-rate" height="33" min="1.1" direction="Horizontal" default="1.1" variable="dem-rate" width="114" sizeVersion="0"></slider>
+    <plot x="1298" autoPlotX="true" yMax="15000.0" autoPlotY="true" yAxis="kg/day" y="550" xMin="0.0" height="250" legend="true" xMax="10.0" yMin="0.0" width="460" xAxis="days" display="PET recycling and lanfilling amounts">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="Formal" color="-13345367" legend="true">
+        <setup></setup>
+        <update>plot sum [rec-amount] of recyclers with [ppw-type = "pet"] * (formal-rec-cap-pet / 100)</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Informal" color="-2674135" legend="true">
+        <setup></setup>
+        <update>plot sum [rec-amount] of recyclers with [ppw-type = "pet"] * (1 - formal-rec-cap-pet / 100)</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Landfill" color="-16777216" legend="true">
+        <setup></setup>
+        <update>plot sum [lan-pet] of landfills</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Balance" color="-13840069" legend="true">
+        <setup></setup>
+        <update>plot (sum [gen-pet] of citizens) - (sum [rec-amount] of recyclers with [ppw-type = "pet"]) - (sum [lan-pet] of landfills)</update>
+      </pen>
+    </plot>
+    <plot x="1778" autoPlotX="true" yMax="15000.0" autoPlotY="true" yAxis="kg/day" y="836" xMin="0.0" height="223" legend="false" xMax="10.0" yMin="0.0" width="253" xAxis="days" display="Rigids recycling and lanfilling amounts">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="Formal" color="-13345367" legend="true">
+        <setup></setup>
+        <update>plot sum [rec-amount] of recyclers with [ppw-type = "rigids"] * (formal-rec-cap-rigids / 100)</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Informal" color="-2674135" legend="true">
+        <setup></setup>
+        <update>plot sum [rec-amount] of recyclers with [ppw-type = "rigids"] * (1 - formal-rec-cap-rigids / 100)</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Landfill" color="-16777216" legend="true">
+        <setup></setup>
+        <update>plot sum [lan-rigids] of landfills</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Balance" color="-13840069" legend="true">
+        <setup></setup>
+        <update>plot (sum [gen-rigids] of citizens) - (sum [rec-amount] of recyclers with [ppw-type = "rigids"]) - (sum [lan-rigids] of landfills)</update>
+      </pen>
+    </plot>
+    <plot x="2048" autoPlotX="true" yMax="8000.0" autoPlotY="true" yAxis="kg/day" y="839" xMin="0.0" height="218" legend="false" xMax="10.0" yMin="0.0" width="254" xAxis="days" display="Bags recycling and lanfilling amounts">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="Formal" color="-13345367" legend="true">
+        <setup></setup>
+        <update>plot sum [rec-amount] of recyclers with [ppw-type = "bags"] * (formal-rec-cap-bags / 100)</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Informal" color="-2674135" legend="true">
+        <setup></setup>
+        <update>plot sum [rec-amount] of recyclers with [ppw-type = "bags"] * (1 - formal-rec-cap-bags / 100)</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Landfill" color="-16777216" legend="true">
+        <setup></setup>
+        <update>plot sum [lan-bags] of landfills</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Balance" color="-13840069" legend="true">
+        <setup></setup>
+        <update>plot (sum [gen-bags] of citizens) - (sum [rec-amount] of recyclers with [ppw-type = "bags"]) - (sum [lan-bags] of landfills)</update>
+      </pen>
+    </plot>
+    <plot x="2313" autoPlotX="true" yMax="2000.0" autoPlotY="true" yAxis="kg/day" y="839" xMin="0.0" height="219" legend="false" xMax="10.0" yMin="0.0" width="256" xAxis="days" display="Flexibles recycling and lanfilling amounts">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="Formal" color="-13345367" legend="true">
+        <setup></setup>
+        <update>plot sum [rec-amount] of recyclers with [ppw-type = "flex"] * (formal-rec-cap-flex / 100)</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Informal" color="-2674135" legend="true">
+        <setup></setup>
+        <update>plot sum [rec-amount] of recyclers with [ppw-type = "flex"] * (1 - formal-rec-cap-flex / 100)</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Landfill" color="-16777216" legend="true">
+        <setup></setup>
+        <update>plot sum [lan-flex] of landfills</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Balance" color="-13840069" legend="true">
+        <setup></setup>
+        <update>plot (sum [gen-flex] of citizens) - (sum [rec-amount] of recyclers with [ppw-type = "flex"]) - (sum [lan-flex] of landfills)</update>
+      </pen>
+    </plot>
+    <chooser x="1916" y="517" height="46" variable="neighborhood-type" current="3" display="neighborhood-type" width="127" sizeVersion="0">
+      <choice type="string" value="OFF"></choice>
+      <choice type="string" value="low"></choice>
+      <choice type="string" value="medium"></choice>
+      <choice type="string" value="high"></choice>
+    </chooser>
+    <chooser x="2248" y="509" height="60" variable="recover-level" current="0" display="recover-level" width="103" sizeVersion="0">
+      <choice type="string" value="OFF"></choice>
+      <choice type="string" value="low"></choice>
+      <choice type="string" value="medium"></choice>
+      <choice type="string" value="high"></choice>
+    </chooser>
+    <chooser x="2364" y="509" height="60" variable="for-level" current="0" display="for-level" width="103" sizeVersion="0">
+      <choice type="string" value="OFF"></choice>
+      <choice type="string" value="low"></choice>
+      <choice type="string" value="medium"></choice>
+      <choice type="string" value="high"></choice>
+    </chooser>
+    <chooser x="2479" y="510" height="60" variable="demand-level" current="0" display="demand-level" width="103" sizeVersion="0">
+      <choice type="string" value="OFF"></choice>
+      <choice type="string" value="low"></choice>
+      <choice type="string" value="medium"></choice>
+      <choice type="string" value="high"></choice>
+    </chooser>
+    <note x="2081" y="521" backgroundDark="0" fontSize="12" width="72" markdown="false" height="42" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Policy Levels</note>
+    <chooser x="2135" y="510" height="60" variable="beh-level" current="0" display="beh-level" width="103" sizeVersion="0">
+      <choice type="string" value="OFF"></choice>
+      <choice type="string" value="low"></choice>
+      <choice type="string" value="medium"></choice>
+      <choice type="string" value="high"></choice>
+    </chooser>
+    <button x="1789" y="519" height="40" disableUntilTicks="false" forever="false" kind="Observer" display="Reset to baseline" width="110" sizeVersion="0">reset-to-baseline</button>
+    <slider x="1131" step="5" y="265" max="30" display="min-rp-collected-days" height="33" min="0" direction="Horizontal" default="20.0" variable="min-rp-collected-days" width="132" sizeVersion="0"></slider>
+    <plot x="1777" autoPlotX="true" yMax="10.0" autoPlotY="true" yAxis="number" y="583" xMin="0.0" height="242" legend="true" xMax="10.0" yMin="0.0" width="415" xAxis="days" display="Number of waste pickers (WP) and intermediaries (IR)">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="formal WP" color="-13345367" legend="true">
+        <setup></setup>
+        <update>plot count pickers with [picker-type = "formal"]</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="informal WP" color="-2674135" legend="true">
+        <setup></setup>
+        <update>plot count pickers with [picker-type = "informal"]</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="formal INT" color="-14835848" legend="true">
+        <setup></setup>
+        <update>plot count intermediaries with [int-type = "formal"]</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="informal INT" color="-10402772" legend="true">
+        <setup></setup>
+        <update>plot count intermediaries with [int-type = "informal"]</update>
+      </pen>
+    </plot>
+    <plot x="1765" autoPlotX="true" yMax="23000.0" autoPlotY="true" y="15" xMin="0.0" height="173" legend="true" xMax="10.0" yMin="0.0" width="413" display="waste pickers">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="cap" color="-16777216" legend="true">
+        <setup></setup>
+        <update>plotxy ticks sum [cap] of pickers</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="dem" color="-7500403" legend="true">
+        <setup></setup>
+        <update>plotxy ticks sum [picker-dem-pet + picker-dem-rigids + picker-dem-bags + picker-dem-flex + picker-dem-other] of pickers</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="col" color="-6459832" legend="true">
+        <setup></setup>
+        <update>plotxy ticks sum [col-pet + col-rigids + col-bags + col-flex + col-other] of pickers</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="uncoll" color="-2674135" legend="true">
+        <setup></setup>
+        <update>plotxy ticks sum [uncoll-pet + uncoll-rigids + uncoll-bags + uncoll-flex + uncoll-other] of pickers</update>
+      </pen>
+    </plot>
+    <plot x="2194" autoPlotX="true" yMax="23000.0" autoPlotY="true" y="12" xMin="0.0" height="178" legend="true" xMax="10.0" yMin="0.0" width="412" display="intermediaries">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="cap" color="-16777216" legend="true">
+        <setup></setup>
+        <update>plotxy ticks sum [cap] of intermediaries</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="dem" color="-7500403" legend="true">
+        <setup></setup>
+        <update>plotxy ticks sum [int-dem-pet + int-dem-rigids + int-dem-bags + int-dem-flex + int-dem-other] of intermediaries</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="unalloc" color="-2674135" legend="true">
+        <setup></setup>
+        <update>plotxy ticks sum [unalloc-pet + unalloc-rigids + unalloc-bags + unalloc-flex + unalloc-other] of pickers</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="agg" color="-955883" legend="true">
+        <setup></setup>
+        <update>plotxy ticks sum [agg-pet + agg-rigids + agg-bags + agg-flex + agg-other] of intermediaries</update>
+      </pen>
+    </plot>
+    <plot x="2585" autoPlotX="true" yMax="8000.0" autoPlotY="true" yAxis="kg/day" y="840" xMin="0.0" height="219" legend="false" xMax="10.0" yMin="0.0" width="253" xAxis="day" display="Others recycling and lanfilling amounts">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="Formal" color="-13345367" legend="true">
+        <setup></setup>
+        <update>plot sum [rec-amount] of recyclers with [ppw-type = "other"] * (formal-rec-cap-other / 100)</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Informal" color="-2674135" legend="true">
+        <setup></setup>
+        <update>plot sum [rec-amount] of recyclers with [ppw-type = "other"] * (1 - formal-rec-cap-other / 100)</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Landfill" color="-16777216" legend="true">
+        <setup></setup>
+        <update>plot sum [lan-other] of landfills</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Balance" color="-13840069" legend="true">
+        <setup></setup>
+        <update>plot (sum [gen-other] of citizens) - (sum [rec-amount] of recyclers with [ppw-type = "other"]) - (sum [lan-other] of landfills)</update>
+      </pen>
+    </plot>
+    <plot x="1769" autoPlotX="true" yMax="10.0" autoPlotY="true" y="206" xMin="0.0" height="243" legend="true" xMax="10.0" yMin="0.0" width="446" display="disposal">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="formal" color="-13345367" legend="true">
+        <setup></setup>
+        <update>plot sum [dis-rp-pet + dis-rp-rigids + dis-rp-bags + dis-rp-flex + dis-rp-other + dis-rs-pet + dis-rs-rigids + dis-rs-bags + dis-rs-flex + dis-rs-other + dis-formal-pet + dis-formal-rigids + dis-formal-bags + dis-formal-flex + dis-formal-other] of citizens</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="informal" color="-2674135" legend="true">
+        <setup></setup>
+        <update>plot sum [dis-informal-pet + dis-informal-rigids + dis-informal-bags + dis-informal-flex + dis-informal-other] of citizens</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="residual" color="-7500403" legend="true">
+        <setup></setup>
+        <update>plot sum [dis-residual-pet + dis-residual-rigids + dis-residual-bags + dis-residual-flex + dis-residual-other] of citizens</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="separation" color="-8630108" legend="true">
+        <setup></setup>
+        <update>plot sum [dis-rp-pet + dis-rp-rigids + dis-rp-bags + dis-rp-flex + dis-rp-other + dis-rs-pet + dis-rs-rigids + dis-rs-bags + dis-rs-flex + dis-rs-other + dis-formal-pet + dis-formal-rigids + dis-formal-bags + dis-formal-flex + dis-formal-other + dis-informal-pet + dis-informal-rigids + dis-informal-bags + dis-informal-flex + dis-informal-other] of citizens</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="PPW" color="-955883" legend="true">
+        <setup></setup>
+        <update>plot sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens</update>
+      </pen>
+    </plot>
+    <plot x="2237" autoPlotX="true" yMax="23000.0" autoPlotY="true" y="232" xMin="0.0" height="178" legend="true" xMax="10.0" yMin="0.0" width="409" display="recyclers">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="cap" color="-16777216" legend="true">
+        <setup></setup>
+        <update>plotxy ticks sum [cap] of recyclers</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="dem" color="-7500403" legend="true">
+        <setup></setup>
+        <update>plotxy ticks (sum [rec-dem-pet + rec-dem-rigids + rec-dem-bags + rec-dem-flex + rec-dem-other] of recyclers)</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="rec" color="-6459832" legend="true">
+        <setup></setup>
+        <update>plotxy ticks sum [rec-amount] of recyclers</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="res" color="-2674135" legend="true">
+        <setup></setup>
+        <update>plotxy ticks sum [res-pet + res-rigids + res-bags + res-flex + res-other] of intermediaries</update>
+      </pen>
+    </plot>
+    <plot x="2362" autoPlotX="true" yMax="30.0" autoPlotY="true" y="576" xMin="0.0" height="253" legend="true" xMax="10.0" yMin="10.0" width="349" display="Recycling rates">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="total" color="-16777216" legend="true">
+        <setup></setup>
+        <update><![CDATA[plot ifelse-value ((sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens) > 0) [round (100 * (sum [rec-amount] of recyclers) / (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens))] [0]]]></update>
+      </pen>
+      <pen interval="1.0" mode="0" display="PET" color="-7500403" legend="true">
+        <setup></setup>
+        <update><![CDATA[plot ifelse-value ((sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens) > 0) [round (100 * (sum [rec-amount] of recyclers with [ppw-type = "pet"]) / (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens))] [0]]]></update>
+      </pen>
+      <pen interval="1.0" mode="0" display="rigids" color="-2674135" legend="true">
+        <setup></setup>
+        <update><![CDATA[plot ifelse-value ((sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens) > 0) [round (100 * (sum [rec-amount] of recyclers with [ppw-type = "rigids"]) / (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens))] [0]]]></update>
+      </pen>
+      <pen interval="1.0" mode="0" display="bags" color="-955883" legend="true">
+        <setup></setup>
+        <update><![CDATA[plot ifelse-value ((sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens) > 0) [round (100 * (sum [rec-amount] of recyclers with [ppw-type = "bags"]) / (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens))] [0]]]></update>
+      </pen>
+      <pen interval="1.0" mode="0" display="others" color="-6459832" legend="true">
+        <setup></setup>
+        <update><![CDATA[plot ifelse-value ((sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens) > 0) [round (100 * (sum [rec-amount] of recyclers with [ppw-type = "other"]) / (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens))] [0]]]></update>
+      </pen>
+    </plot>
+    <slider x="865" step="100" y="620" max="20000" display="formal-picker-cap" height="33" min="0" direction="Horizontal" default="800.0" variable="formal-picker-cap" width="92" sizeVersion="0"></slider>
+    <note x="865" y="553" backgroundDark="0" fontSize="12" width="136" markdown="false" height="31" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Capacity (kg/day)</note>
+  </widgets>
+  <info>## WHAT IS IT?
+
+(a general understanding of what the model is trying to show or explain)
+
+## HOW IT WORKS
+
+(what rules the agents use to create the overall behavior of the model)
+
+## HOW TO USE IT
+
+(how to use the model, including a description of each of the items in the Interface tab)
+
+## THINGS TO NOTICE
+
+(suggested things for the user to notice while running the model)
+
+## THINGS TO TRY
+
+(suggested things for the user to try to do (move sliders, switches, etc.) with the model)
+
+## EXTENDING THE MODEL
+
+(suggested things to add or change in the Code tab to make the model more complicated, detailed, accurate, etc.)
+
+## NETLOGO FEATURES
+
+(interesting or unusual features of NetLogo that the model uses, particularly in the Code tab; or where workarounds were needed for missing features)
+
+## RELATED MODELS
+
+(models in the NetLogo Models Library and elsewhere which are of related interest)
+
+## CREDITS AND REFERENCES
+
+(a reference to the model's URL on the web if it has one, as well as any other necessary credits, citations, and links)</info>
+  <turtleShapes>
+    <shape name="default" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="5"></point>
+        <point x="40" y="250"></point>
+        <point x="150" y="205"></point>
+        <point x="260" y="250"></point>
+      </polygon>
+    </shape>
+    <shape name="airplane" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="0"></point>
+        <point x="135" y="15"></point>
+        <point x="120" y="60"></point>
+        <point x="120" y="105"></point>
+        <point x="15" y="165"></point>
+        <point x="15" y="195"></point>
+        <point x="120" y="180"></point>
+        <point x="135" y="240"></point>
+        <point x="105" y="270"></point>
+        <point x="120" y="285"></point>
+        <point x="150" y="270"></point>
+        <point x="180" y="285"></point>
+        <point x="210" y="270"></point>
+        <point x="165" y="240"></point>
+        <point x="180" y="180"></point>
+        <point x="285" y="195"></point>
+        <point x="285" y="165"></point>
+        <point x="180" y="105"></point>
+        <point x="180" y="60"></point>
+        <point x="165" y="15"></point>
+      </polygon>
+    </shape>
+    <shape name="arrow" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="0"></point>
+        <point x="0" y="150"></point>
+        <point x="105" y="150"></point>
+        <point x="105" y="293"></point>
+        <point x="195" y="293"></point>
+        <point x="195" y="150"></point>
+        <point x="300" y="150"></point>
+      </polygon>
+    </shape>
+    <shape name="box" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="285"></point>
+        <point x="285" y="225"></point>
+        <point x="285" y="75"></point>
+        <point x="150" y="135"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="135"></point>
+        <point x="15" y="75"></point>
+        <point x="150" y="15"></point>
+        <point x="285" y="75"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="15" y="75"></point>
+        <point x="15" y="225"></point>
+        <point x="150" y="285"></point>
+        <point x="150" y="135"></point>
+      </polygon>
+      <line endX="150" startY="285" marked="false" color="255" endY="135" startX="150"></line>
+      <line endX="15" startY="135" marked="false" color="255" endY="75" startX="150"></line>
+      <line endX="285" startY="135" marked="false" color="255" endY="75" startX="150"></line>
+    </shape>
+    <shape name="bug" rotatable="true" editableColorIndex="0">
+      <circle x="96" y="182" marked="true" color="-1920102913" diameter="108" filled="true"></circle>
+      <circle x="110" y="127" marked="true" color="-1920102913" diameter="80" filled="true"></circle>
+      <circle x="110" y="75" marked="true" color="-1920102913" diameter="80" filled="true"></circle>
+      <line endX="80" startY="100" marked="true" color="-1920102913" endY="30" startX="150"></line>
+      <line endX="220" startY="100" marked="true" color="-1920102913" endY="30" startX="150"></line>
+    </shape>
+    <shape name="building store" rotatable="false" editableColorIndex="0">
+      <rectangle endX="45" startY="45" marked="true" color="-1920102913" endY="240" startX="30" filled="true"></rectangle>
+      <rectangle endX="45" startY="45" marked="false" color="255" endY="165" startX="30" filled="false"></rectangle>
+      <rectangle endX="285" startY="165" marked="true" color="-1920102913" endY="255" startX="15" filled="true"></rectangle>
+      <rectangle endX="180" startY="195" marked="false" color="255" endY="255" startX="120" filled="true"></rectangle>
+      <line endX="150" startY="195" marked="true" color="-1920102913" endY="255" startX="150"></line>
+      <rectangle endX="105" startY="180" marked="false" color="255" endY="240" startX="30" filled="true"></rectangle>
+      <rectangle endX="270" startY="180" marked="false" color="255" endY="240" startX="195" filled="true"></rectangle>
+      <line endX="300" startY="165" marked="false" color="255" endY="165" startX="0"></line>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="0" y="165"></point>
+        <point x="45" y="135"></point>
+        <point x="60" y="90"></point>
+        <point x="240" y="90"></point>
+        <point x="255" y="135"></point>
+        <point x="300" y="165"></point>
+      </polygon>
+      <rectangle endX="75" startY="0" marked="true" color="-1920102913" endY="45" startX="0" filled="true"></rectangle>
+      <rectangle endX="75" startY="0" marked="false" color="255" endY="45" startX="0" filled="false"></rectangle>
+    </shape>
+    <shape name="butterfly" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="165"></point>
+        <point x="209" y="199"></point>
+        <point x="225" y="225"></point>
+        <point x="225" y="255"></point>
+        <point x="195" y="270"></point>
+        <point x="165" y="255"></point>
+        <point x="150" y="240"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="165"></point>
+        <point x="89" y="198"></point>
+        <point x="75" y="225"></point>
+        <point x="75" y="255"></point>
+        <point x="105" y="270"></point>
+        <point x="135" y="255"></point>
+        <point x="150" y="240"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="139" y="148"></point>
+        <point x="100" y="105"></point>
+        <point x="55" y="90"></point>
+        <point x="25" y="90"></point>
+        <point x="10" y="105"></point>
+        <point x="10" y="135"></point>
+        <point x="25" y="180"></point>
+        <point x="40" y="195"></point>
+        <point x="85" y="194"></point>
+        <point x="139" y="163"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="162" y="150"></point>
+        <point x="200" y="105"></point>
+        <point x="245" y="90"></point>
+        <point x="275" y="90"></point>
+        <point x="290" y="105"></point>
+        <point x="290" y="135"></point>
+        <point x="275" y="180"></point>
+        <point x="260" y="195"></point>
+        <point x="215" y="195"></point>
+        <point x="162" y="165"></point>
+      </polygon>
+      <polygon color="255" filled="true" marked="false">
+        <point x="150" y="255"></point>
+        <point x="135" y="225"></point>
+        <point x="120" y="150"></point>
+        <point x="135" y="120"></point>
+        <point x="150" y="105"></point>
+        <point x="165" y="120"></point>
+        <point x="180" y="150"></point>
+        <point x="165" y="225"></point>
+      </polygon>
+      <circle x="135" y="90" marked="false" color="255" diameter="30" filled="true"></circle>
+      <line endX="195" startY="105" marked="false" color="255" endY="60" startX="150"></line>
+      <line endX="105" startY="105" marked="false" color="255" endY="60" startX="150"></line>
+    </shape>
+    <shape name="car" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="300" y="180"></point>
+        <point x="279" y="164"></point>
+        <point x="261" y="144"></point>
+        <point x="240" y="135"></point>
+        <point x="226" y="132"></point>
+        <point x="213" y="106"></point>
+        <point x="203" y="84"></point>
+        <point x="185" y="63"></point>
+        <point x="159" y="50"></point>
+        <point x="135" y="50"></point>
+        <point x="75" y="60"></point>
+        <point x="0" y="150"></point>
+        <point x="0" y="165"></point>
+        <point x="0" y="225"></point>
+        <point x="300" y="225"></point>
+        <point x="300" y="180"></point>
+      </polygon>
+      <circle x="180" y="180" marked="false" color="255" diameter="90" filled="true"></circle>
+      <circle x="30" y="180" marked="false" color="255" diameter="90" filled="true"></circle>
+      <polygon color="255" filled="true" marked="false">
+        <point x="162" y="80"></point>
+        <point x="132" y="78"></point>
+        <point x="134" y="135"></point>
+        <point x="209" y="135"></point>
+        <point x="194" y="105"></point>
+        <point x="189" y="96"></point>
+        <point x="180" y="89"></point>
+      </polygon>
+      <circle x="47" y="195" marked="true" color="-1920102913" diameter="58" filled="true"></circle>
+      <circle x="195" y="195" marked="true" color="-1920102913" diameter="58" filled="true"></circle>
+    </shape>
+    <shape name="circle" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true"></circle>
+    </shape>
+    <shape name="circle 2" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true"></circle>
+      <circle x="30" y="30" marked="false" color="255" diameter="240" filled="true"></circle>
+    </shape>
+    <shape name="cow" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="200" y="193"></point>
+        <point x="197" y="249"></point>
+        <point x="179" y="249"></point>
+        <point x="177" y="196"></point>
+        <point x="166" y="187"></point>
+        <point x="140" y="189"></point>
+        <point x="93" y="191"></point>
+        <point x="78" y="179"></point>
+        <point x="72" y="211"></point>
+        <point x="49" y="209"></point>
+        <point x="48" y="181"></point>
+        <point x="37" y="149"></point>
+        <point x="25" y="120"></point>
+        <point x="25" y="89"></point>
+        <point x="45" y="72"></point>
+        <point x="103" y="84"></point>
+        <point x="179" y="75"></point>
+        <point x="198" y="76"></point>
+        <point x="252" y="64"></point>
+        <point x="272" y="81"></point>
+        <point x="293" y="103"></point>
+        <point x="285" y="121"></point>
+        <point x="255" y="121"></point>
+        <point x="242" y="118"></point>
+        <point x="224" y="167"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="73" y="210"></point>
+        <point x="86" y="251"></point>
+        <point x="62" y="249"></point>
+        <point x="48" y="208"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="25" y="114"></point>
+        <point x="16" y="195"></point>
+        <point x="9" y="204"></point>
+        <point x="23" y="213"></point>
+        <point x="25" y="200"></point>
+        <point x="39" y="123"></point>
+      </polygon>
+    </shape>
+    <shape name="cylinder" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true"></circle>
+    </shape>
+    <shape name="dot" rotatable="false" editableColorIndex="0">
+      <circle x="90" y="90" marked="true" color="-1920102913" diameter="120" filled="true"></circle>
+    </shape>
+    <shape name="face happy" rotatable="false" editableColorIndex="0">
+      <circle x="8" y="8" marked="true" color="-1920102913" diameter="285" filled="true"></circle>
+      <circle x="60" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <circle x="180" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <polygon color="255" filled="true" marked="false">
+        <point x="150" y="255"></point>
+        <point x="90" y="239"></point>
+        <point x="62" y="213"></point>
+        <point x="47" y="191"></point>
+        <point x="67" y="179"></point>
+        <point x="90" y="203"></point>
+        <point x="109" y="218"></point>
+        <point x="150" y="225"></point>
+        <point x="192" y="218"></point>
+        <point x="210" y="203"></point>
+        <point x="227" y="181"></point>
+        <point x="251" y="194"></point>
+        <point x="236" y="217"></point>
+        <point x="212" y="240"></point>
+      </polygon>
+    </shape>
+    <shape name="face neutral" rotatable="false" editableColorIndex="0">
+      <circle x="8" y="7" marked="true" color="-1920102913" diameter="285" filled="true"></circle>
+      <circle x="60" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <circle x="180" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <rectangle endX="240" startY="195" marked="false" color="255" endY="225" startX="60" filled="true"></rectangle>
+    </shape>
+    <shape name="face sad" rotatable="false" editableColorIndex="0">
+      <circle x="8" y="8" marked="true" color="-1920102913" diameter="285" filled="true"></circle>
+      <circle x="60" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <circle x="180" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <polygon color="255" filled="true" marked="false">
+        <point x="150" y="168"></point>
+        <point x="90" y="184"></point>
+        <point x="62" y="210"></point>
+        <point x="47" y="232"></point>
+        <point x="67" y="244"></point>
+        <point x="90" y="220"></point>
+        <point x="109" y="205"></point>
+        <point x="150" y="198"></point>
+        <point x="192" y="205"></point>
+        <point x="210" y="220"></point>
+        <point x="227" y="242"></point>
+        <point x="251" y="229"></point>
+        <point x="236" y="206"></point>
+        <point x="212" y="183"></point>
+      </polygon>
+    </shape>
+    <shape name="fish" rotatable="false" editableColorIndex="0">
+      <polygon color="-1" filled="true" marked="false">
+        <point x="44" y="131"></point>
+        <point x="21" y="87"></point>
+        <point x="15" y="86"></point>
+        <point x="0" y="120"></point>
+        <point x="15" y="150"></point>
+        <point x="0" y="180"></point>
+        <point x="13" y="214"></point>
+        <point x="20" y="212"></point>
+        <point x="45" y="166"></point>
+      </polygon>
+      <polygon color="-1" filled="true" marked="false">
+        <point x="135" y="195"></point>
+        <point x="119" y="235"></point>
+        <point x="95" y="218"></point>
+        <point x="76" y="210"></point>
+        <point x="46" y="204"></point>
+        <point x="60" y="165"></point>
+      </polygon>
+      <polygon color="-1" filled="true" marked="false">
+        <point x="75" y="45"></point>
+        <point x="83" y="77"></point>
+        <point x="71" y="103"></point>
+        <point x="86" y="114"></point>
+        <point x="166" y="78"></point>
+        <point x="135" y="60"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="30" y="136"></point>
+        <point x="151" y="77"></point>
+        <point x="226" y="81"></point>
+        <point x="280" y="119"></point>
+        <point x="292" y="146"></point>
+        <point x="292" y="160"></point>
+        <point x="287" y="170"></point>
+        <point x="270" y="195"></point>
+        <point x="195" y="210"></point>
+        <point x="151" y="212"></point>
+        <point x="30" y="166"></point>
+      </polygon>
+      <circle x="215" y="106" marked="false" color="255" diameter="30" filled="true"></circle>
+    </shape>
+    <shape name="flag" rotatable="false" editableColorIndex="0">
+      <rectangle endX="75" startY="15" marked="true" color="-1920102913" endY="300" startX="60" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="90" y="150"></point>
+        <point x="270" y="90"></point>
+        <point x="90" y="30"></point>
+      </polygon>
+      <line endX="90" startY="135" marked="true" color="-1920102913" endY="135" startX="75"></line>
+      <line endX="90" startY="45" marked="true" color="-1920102913" endY="45" startX="75"></line>
+    </shape>
+    <shape name="flower" rotatable="false" editableColorIndex="0">
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="135" y="120"></point>
+        <point x="165" y="165"></point>
+        <point x="180" y="210"></point>
+        <point x="180" y="240"></point>
+        <point x="150" y="300"></point>
+        <point x="165" y="300"></point>
+        <point x="195" y="240"></point>
+        <point x="195" y="195"></point>
+        <point x="165" y="135"></point>
+      </polygon>
+      <circle x="85" y="132" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="130" y="147" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="192" y="85" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="85" y="40" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="177" y="40" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="177" y="132" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="70" y="85" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="130" y="25" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="96" y="51" marked="true" color="-1920102913" diameter="108" filled="true"></circle>
+      <circle x="113" y="68" marked="false" color="255" diameter="74" filled="true"></circle>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="189" y="233"></point>
+        <point x="219" y="188"></point>
+        <point x="249" y="173"></point>
+        <point x="279" y="188"></point>
+        <point x="234" y="218"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="180" y="255"></point>
+        <point x="150" y="210"></point>
+        <point x="105" y="210"></point>
+        <point x="75" y="240"></point>
+        <point x="135" y="240"></point>
+      </polygon>
+    </shape>
+    <shape name="house" rotatable="false" editableColorIndex="0">
+      <rectangle endX="255" startY="120" marked="true" color="-1920102913" endY="285" startX="45" filled="true"></rectangle>
+      <rectangle endX="180" startY="210" marked="false" color="255" endY="285" startX="120" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="15" y="120"></point>
+        <point x="150" y="15"></point>
+        <point x="285" y="120"></point>
+      </polygon>
+      <line endX="270" startY="120" marked="false" color="255" endY="120" startX="30"></line>
+    </shape>
+    <shape name="house 1" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="30" y="150"></point>
+        <point x="150" y="45"></point>
+        <point x="270" y="150"></point>
+        <point x="225" y="150"></point>
+        <point x="225" y="270"></point>
+        <point x="75" y="270"></point>
+        <point x="75" y="150"></point>
+        <point x="30" y="150"></point>
+      </polygon>
+    </shape>
+    <shape name="house efficiency" rotatable="false" editableColorIndex="0">
+      <rectangle endX="195" startY="90" marked="true" color="-1920102913" endY="195" startX="180" filled="true"></rectangle>
+      <rectangle endX="210" startY="165" marked="true" color="-1920102913" endY="255" startX="90" filled="true"></rectangle>
+      <rectangle endX="195" startY="195" marked="false" color="255" endY="255" startX="165" filled="true"></rectangle>
+      <rectangle endX="135" startY="202" marked="false" color="255" endY="240" startX="105" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="225" y="165"></point>
+        <point x="75" y="165"></point>
+        <point x="150" y="90"></point>
+      </polygon>
+      <line endX="225" startY="165" marked="false" color="255" endY="165" startX="75"></line>
+    </shape>
+    <shape name="leaf" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="210"></point>
+        <point x="135" y="195"></point>
+        <point x="120" y="210"></point>
+        <point x="60" y="210"></point>
+        <point x="30" y="195"></point>
+        <point x="60" y="180"></point>
+        <point x="60" y="165"></point>
+        <point x="15" y="135"></point>
+        <point x="30" y="120"></point>
+        <point x="15" y="105"></point>
+        <point x="40" y="104"></point>
+        <point x="45" y="90"></point>
+        <point x="60" y="90"></point>
+        <point x="90" y="105"></point>
+        <point x="105" y="120"></point>
+        <point x="120" y="120"></point>
+        <point x="105" y="60"></point>
+        <point x="120" y="60"></point>
+        <point x="135" y="30"></point>
+        <point x="150" y="15"></point>
+        <point x="165" y="30"></point>
+        <point x="180" y="60"></point>
+        <point x="195" y="60"></point>
+        <point x="180" y="120"></point>
+        <point x="195" y="120"></point>
+        <point x="210" y="105"></point>
+        <point x="240" y="90"></point>
+        <point x="255" y="90"></point>
+        <point x="263" y="104"></point>
+        <point x="285" y="105"></point>
+        <point x="270" y="120"></point>
+        <point x="285" y="135"></point>
+        <point x="240" y="165"></point>
+        <point x="240" y="180"></point>
+        <point x="270" y="195"></point>
+        <point x="240" y="210"></point>
+        <point x="180" y="210"></point>
+        <point x="165" y="195"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="195"></point>
+        <point x="135" y="240"></point>
+        <point x="120" y="255"></point>
+        <point x="105" y="255"></point>
+        <point x="105" y="285"></point>
+        <point x="135" y="285"></point>
+        <point x="165" y="240"></point>
+        <point x="165" y="195"></point>
+      </polygon>
+    </shape>
+    <shape name="line" rotatable="true" editableColorIndex="0">
+      <line endX="150" startY="0" marked="true" color="-1920102913" endY="300" startX="150"></line>
+    </shape>
+    <shape name="line half" rotatable="true" editableColorIndex="0">
+      <line endX="150" startY="0" marked="true" color="-1920102913" endY="150" startX="150"></line>
+    </shape>
+    <shape name="pentagon" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="15"></point>
+        <point x="15" y="120"></point>
+        <point x="60" y="285"></point>
+        <point x="240" y="285"></point>
+        <point x="285" y="120"></point>
+      </polygon>
+    </shape>
+    <shape name="person" rotatable="false" editableColorIndex="0">
+      <circle x="110" y="5" marked="true" color="-1920102913" diameter="80" filled="true"></circle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="105" y="90"></point>
+        <point x="120" y="195"></point>
+        <point x="90" y="285"></point>
+        <point x="105" y="300"></point>
+        <point x="135" y="300"></point>
+        <point x="150" y="225"></point>
+        <point x="165" y="300"></point>
+        <point x="195" y="300"></point>
+        <point x="210" y="285"></point>
+        <point x="180" y="195"></point>
+        <point x="195" y="90"></point>
+      </polygon>
+      <rectangle endX="172" startY="79" marked="true" color="-1920102913" endY="94" startX="127" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="195" y="90"></point>
+        <point x="240" y="150"></point>
+        <point x="225" y="180"></point>
+        <point x="165" y="105"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="105" y="90"></point>
+        <point x="60" y="150"></point>
+        <point x="75" y="180"></point>
+        <point x="135" y="105"></point>
+      </polygon>
+    </shape>
+    <shape name="plant" rotatable="false" editableColorIndex="0">
+      <rectangle endX="165" startY="90" marked="true" color="-1920102913" endY="300" startX="135" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="255"></point>
+        <point x="90" y="210"></point>
+        <point x="45" y="195"></point>
+        <point x="75" y="255"></point>
+        <point x="135" y="285"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="165" y="255"></point>
+        <point x="210" y="210"></point>
+        <point x="255" y="195"></point>
+        <point x="225" y="255"></point>
+        <point x="165" y="285"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="180"></point>
+        <point x="90" y="135"></point>
+        <point x="45" y="120"></point>
+        <point x="75" y="180"></point>
+        <point x="135" y="210"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="165" y="180"></point>
+        <point x="165" y="210"></point>
+        <point x="225" y="180"></point>
+        <point x="255" y="120"></point>
+        <point x="210" y="135"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="105"></point>
+        <point x="90" y="60"></point>
+        <point x="45" y="45"></point>
+        <point x="75" y="105"></point>
+        <point x="135" y="135"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="165" y="105"></point>
+        <point x="165" y="135"></point>
+        <point x="225" y="105"></point>
+        <point x="255" y="45"></point>
+        <point x="210" y="60"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="90"></point>
+        <point x="120" y="45"></point>
+        <point x="150" y="15"></point>
+        <point x="180" y="45"></point>
+        <point x="165" y="90"></point>
+      </polygon>
+    </shape>
+    <shape name="sheep" rotatable="false" editableColorIndex="15">
+      <circle x="203" y="65" marked="true" color="-1" diameter="88" filled="true"></circle>
+      <circle x="70" y="65" marked="true" color="-1" diameter="162" filled="true"></circle>
+      <circle x="150" y="105" marked="true" color="-1" diameter="120" filled="true"></circle>
+      <polygon color="-1920102913" filled="true" marked="false">
+        <point x="218" y="120"></point>
+        <point x="240" y="165"></point>
+        <point x="255" y="165"></point>
+        <point x="278" y="120"></point>
+      </polygon>
+      <circle x="214" y="72" marked="false" color="-1920102913" diameter="67" filled="true"></circle>
+      <rectangle endX="179" startY="223" marked="true" color="-1" endY="298" startX="164" filled="true"></rectangle>
+      <polygon color="-1" filled="true" marked="true">
+        <point x="45" y="285"></point>
+        <point x="30" y="285"></point>
+        <point x="30" y="240"></point>
+        <point x="15" y="195"></point>
+        <point x="45" y="210"></point>
+      </polygon>
+      <circle x="3" y="83" marked="true" color="-1" diameter="150" filled="true"></circle>
+      <rectangle endX="80" startY="221" marked="true" color="-1" endY="296" startX="65" filled="true"></rectangle>
+      <polygon color="-1" filled="true" marked="true">
+        <point x="195" y="285"></point>
+        <point x="210" y="285"></point>
+        <point x="210" y="240"></point>
+        <point x="240" y="210"></point>
+        <point x="195" y="210"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="false">
+        <point x="276" y="85"></point>
+        <point x="285" y="105"></point>
+        <point x="302" y="99"></point>
+        <point x="294" y="83"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="false">
+        <point x="219" y="85"></point>
+        <point x="210" y="105"></point>
+        <point x="193" y="99"></point>
+        <point x="201" y="83"></point>
+      </polygon>
+    </shape>
+    <shape name="square" rotatable="false" editableColorIndex="0">
+      <rectangle endX="270" startY="30" marked="true" color="-1920102913" endY="270" startX="30" filled="true"></rectangle>
+    </shape>
+    <shape name="square 2" rotatable="false" editableColorIndex="0">
+      <rectangle endX="270" startY="30" marked="true" color="-1920102913" endY="270" startX="30" filled="true"></rectangle>
+      <rectangle endX="240" startY="60" marked="false" color="255" endY="240" startX="60" filled="true"></rectangle>
+    </shape>
+    <shape name="star" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="151" y="1"></point>
+        <point x="185" y="108"></point>
+        <point x="298" y="108"></point>
+        <point x="207" y="175"></point>
+        <point x="242" y="282"></point>
+        <point x="151" y="216"></point>
+        <point x="59" y="282"></point>
+        <point x="94" y="175"></point>
+        <point x="3" y="108"></point>
+        <point x="116" y="108"></point>
+      </polygon>
+    </shape>
+    <shape name="target" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true"></circle>
+      <circle x="30" y="30" marked="false" color="255" diameter="240" filled="true"></circle>
+      <circle x="60" y="60" marked="true" color="-1920102913" diameter="180" filled="true"></circle>
+      <circle x="90" y="90" marked="false" color="255" diameter="120" filled="true"></circle>
+      <circle x="120" y="120" marked="true" color="-1920102913" diameter="60" filled="true"></circle>
+    </shape>
+    <shape name="tree" rotatable="false" editableColorIndex="0">
+      <circle x="118" y="3" marked="true" color="-1920102913" diameter="94" filled="true"></circle>
+      <rectangle endX="180" startY="195" marked="false" color="-1653716737" endY="300" startX="120" filled="true"></rectangle>
+      <circle x="65" y="21" marked="true" color="-1920102913" diameter="108" filled="true"></circle>
+      <circle x="116" y="41" marked="true" color="-1920102913" diameter="127" filled="true"></circle>
+      <circle x="45" y="90" marked="true" color="-1920102913" diameter="120" filled="true"></circle>
+      <circle x="104" y="74" marked="true" color="-1920102913" diameter="152" filled="true"></circle>
+    </shape>
+    <shape name="triangle" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="30"></point>
+        <point x="15" y="255"></point>
+        <point x="285" y="255"></point>
+      </polygon>
+    </shape>
+    <shape name="triangle 2" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="30"></point>
+        <point x="15" y="255"></point>
+        <point x="285" y="255"></point>
+      </polygon>
+      <polygon color="255" filled="true" marked="false">
+        <point x="151" y="99"></point>
+        <point x="225" y="223"></point>
+        <point x="75" y="224"></point>
+      </polygon>
+    </shape>
+    <shape name="truck" rotatable="false" editableColorIndex="0">
+      <rectangle endX="195" startY="45" marked="true" color="-1920102913" endY="187" startX="4" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="296" y="193"></point>
+        <point x="296" y="150"></point>
+        <point x="259" y="134"></point>
+        <point x="244" y="104"></point>
+        <point x="208" y="104"></point>
+        <point x="207" y="194"></point>
+      </polygon>
+      <rectangle endX="195" startY="60" marked="false" color="-1" endY="105" startX="195" filled="true"></rectangle>
+      <polygon color="255" filled="true" marked="false">
+        <point x="238" y="112"></point>
+        <point x="252" y="141"></point>
+        <point x="219" y="141"></point>
+        <point x="218" y="112"></point>
+      </polygon>
+      <circle x="234" y="174" marked="false" color="255" diameter="42" filled="true"></circle>
+      <rectangle endX="214" startY="185" marked="true" color="-1920102913" endY="194" startX="181" filled="true"></rectangle>
+      <circle x="144" y="174" marked="false" color="255" diameter="42" filled="true"></circle>
+      <circle x="24" y="174" marked="false" color="255" diameter="42" filled="true"></circle>
+      <circle x="24" y="174" marked="true" color="-1920102913" diameter="42" filled="false"></circle>
+      <circle x="144" y="174" marked="true" color="-1920102913" diameter="42" filled="false"></circle>
+      <circle x="234" y="174" marked="true" color="-1920102913" diameter="42" filled="false"></circle>
+    </shape>
+    <shape name="turtle" rotatable="true" editableColorIndex="0">
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="215" y="204"></point>
+        <point x="240" y="233"></point>
+        <point x="246" y="254"></point>
+        <point x="228" y="266"></point>
+        <point x="215" y="252"></point>
+        <point x="193" y="210"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="195" y="90"></point>
+        <point x="225" y="75"></point>
+        <point x="245" y="75"></point>
+        <point x="260" y="89"></point>
+        <point x="269" y="108"></point>
+        <point x="261" y="124"></point>
+        <point x="240" y="105"></point>
+        <point x="225" y="105"></point>
+        <point x="210" y="105"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="105" y="90"></point>
+        <point x="75" y="75"></point>
+        <point x="55" y="75"></point>
+        <point x="40" y="89"></point>
+        <point x="31" y="108"></point>
+        <point x="39" y="124"></point>
+        <point x="60" y="105"></point>
+        <point x="75" y="105"></point>
+        <point x="90" y="105"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="132" y="85"></point>
+        <point x="134" y="64"></point>
+        <point x="107" y="51"></point>
+        <point x="108" y="17"></point>
+        <point x="150" y="2"></point>
+        <point x="192" y="18"></point>
+        <point x="192" y="52"></point>
+        <point x="169" y="65"></point>
+        <point x="172" y="87"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="85" y="204"></point>
+        <point x="60" y="233"></point>
+        <point x="54" y="254"></point>
+        <point x="72" y="266"></point>
+        <point x="85" y="252"></point>
+        <point x="107" y="210"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="119" y="75"></point>
+        <point x="179" y="75"></point>
+        <point x="209" y="101"></point>
+        <point x="224" y="135"></point>
+        <point x="220" y="225"></point>
+        <point x="175" y="261"></point>
+        <point x="128" y="261"></point>
+        <point x="81" y="224"></point>
+        <point x="74" y="135"></point>
+        <point x="88" y="99"></point>
+      </polygon>
+    </shape>
+    <shape name="warehouse" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="30" y="210"></point>
+        <point x="30" y="105"></point>
+        <point x="150" y="75"></point>
+        <point x="270" y="105"></point>
+        <point x="270" y="210"></point>
+        <point x="240" y="210"></point>
+        <point x="240" y="120"></point>
+        <point x="60" y="120"></point>
+        <point x="60" y="210"></point>
+      </polygon>
+      <rectangle endX="120" startY="135" marked="true" color="-1920102913" endY="165" startX="75" filled="true"></rectangle>
+      <rectangle endX="120" startY="180" marked="true" color="-1920102913" endY="210" startX="75" filled="true"></rectangle>
+      <rectangle endX="180" startY="180" marked="true" color="-1920102913" endY="210" startX="135" filled="true"></rectangle>
+      <rectangle endX="225" startY="180" marked="true" color="-1920102913" endY="210" startX="195" filled="true"></rectangle>
+      <rectangle endX="180" startY="135" marked="true" color="-1920102913" endY="165" startX="135" filled="true"></rectangle>
+      <rectangle endX="225" startY="135" marked="true" color="-1920102913" endY="165" startX="195" filled="true"></rectangle>
+    </shape>
+    <shape name="wheel" rotatable="false" editableColorIndex="0">
+      <circle x="3" y="3" marked="true" color="-1920102913" diameter="294" filled="true"></circle>
+      <circle x="30" y="30" marked="false" color="255" diameter="240" filled="true"></circle>
+      <line endX="150" startY="285" marked="true" color="-1920102913" endY="15" startX="150"></line>
+      <line endX="285" startY="150" marked="true" color="-1920102913" endY="150" startX="15"></line>
+      <circle x="120" y="120" marked="true" color="-1920102913" diameter="60" filled="true"></circle>
+      <line endX="79" startY="40" marked="true" color="-1920102913" endY="269" startX="216"></line>
+      <line endX="269" startY="84" marked="true" color="-1920102913" endY="221" startX="40"></line>
+      <line endX="269" startY="216" marked="true" color="-1920102913" endY="79" startX="40"></line>
+      <line endX="221" startY="40" marked="true" color="-1920102913" endY="269" startX="84"></line>
+    </shape>
+    <shape name="wolf" rotatable="false" editableColorIndex="0">
+      <polygon color="255" filled="true" marked="false">
+        <point x="253" y="133"></point>
+        <point x="245" y="131"></point>
+        <point x="245" y="133"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="2" y="194"></point>
+        <point x="13" y="197"></point>
+        <point x="30" y="191"></point>
+        <point x="38" y="193"></point>
+        <point x="38" y="205"></point>
+        <point x="20" y="226"></point>
+        <point x="20" y="257"></point>
+        <point x="27" y="265"></point>
+        <point x="38" y="266"></point>
+        <point x="40" y="260"></point>
+        <point x="31" y="253"></point>
+        <point x="31" y="230"></point>
+        <point x="60" y="206"></point>
+        <point x="68" y="198"></point>
+        <point x="75" y="209"></point>
+        <point x="66" y="228"></point>
+        <point x="65" y="243"></point>
+        <point x="82" y="261"></point>
+        <point x="84" y="268"></point>
+        <point x="100" y="267"></point>
+        <point x="103" y="261"></point>
+        <point x="77" y="239"></point>
+        <point x="79" y="231"></point>
+        <point x="100" y="207"></point>
+        <point x="98" y="196"></point>
+        <point x="119" y="201"></point>
+        <point x="143" y="202"></point>
+        <point x="160" y="195"></point>
+        <point x="166" y="210"></point>
+        <point x="172" y="213"></point>
+        <point x="173" y="238"></point>
+        <point x="167" y="251"></point>
+        <point x="160" y="248"></point>
+        <point x="154" y="265"></point>
+        <point x="169" y="264"></point>
+        <point x="178" y="247"></point>
+        <point x="186" y="240"></point>
+        <point x="198" y="260"></point>
+        <point x="200" y="271"></point>
+        <point x="217" y="271"></point>
+        <point x="219" y="262"></point>
+        <point x="207" y="258"></point>
+        <point x="195" y="230"></point>
+        <point x="192" y="198"></point>
+        <point x="210" y="184"></point>
+        <point x="227" y="164"></point>
+        <point x="242" y="144"></point>
+        <point x="259" y="145"></point>
+        <point x="284" y="151"></point>
+        <point x="277" y="141"></point>
+        <point x="293" y="140"></point>
+        <point x="299" y="134"></point>
+        <point x="297" y="127"></point>
+        <point x="273" y="119"></point>
+        <point x="270" y="105"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="-1" y="195"></point>
+        <point x="14" y="180"></point>
+        <point x="36" y="166"></point>
+        <point x="40" y="153"></point>
+        <point x="53" y="140"></point>
+        <point x="82" y="131"></point>
+        <point x="134" y="133"></point>
+        <point x="159" y="126"></point>
+        <point x="188" y="115"></point>
+        <point x="227" y="108"></point>
+        <point x="236" y="102"></point>
+        <point x="238" y="98"></point>
+        <point x="268" y="86"></point>
+        <point x="269" y="92"></point>
+        <point x="281" y="87"></point>
+        <point x="269" y="103"></point>
+        <point x="269" y="113"></point>
+      </polygon>
+    </shape>
+    <shape name="x" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="270" y="75"></point>
+        <point x="225" y="30"></point>
+        <point x="30" y="225"></point>
+        <point x="75" y="270"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="30" y="75"></point>
+        <point x="75" y="30"></point>
+        <point x="270" y="225"></point>
+        <point x="225" y="270"></point>
+      </polygon>
+    </shape>
+  </turtleShapes>
+  <linkShapes>
+    <shape name="default" curviness="0.0">
+      <lines>
+        <line x="-0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+        <line x="0.0" visible="true">
+          <dash value="1.0"></dash>
+          <dash value="0.0"></dash>
+        </line>
+        <line x="0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+      </lines>
+      <indicator>
+        <shape name="link direction" rotatable="true" editableColorIndex="0">
+          <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+          <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+        </shape>
+      </indicator>
+    </shape>
+  </linkShapes>
+  <previewCommands>setup repeat 75 [ go ]</previewCommands>
+  <experiments>
+    <experiment name="OFAT" repetitions="10" sequentialRunOrder="true" runMetricsEveryStep="true">
+      <setup>setup</setup>
+      <go>go</go>
+      <metrics>
+        <metric>ifelse-value (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens = 0) [0] [((sum [rec-amount] of recyclers with [ppw-type = "pet"] * formal-rec-cap-pet / 100) + (sum [rec-amount] of recyclers with [ppw-type = "rigids"] * formal-rec-cap-rigids / 100) + (sum [rec-amount] of recyclers with [ppw-type = "bags"] * formal-rec-cap-bags / 100) + (sum [rec-amount] of recyclers with [ppw-type = "flex"] * formal-rec-cap-flex / 100) + (sum [rec-amount] of recyclers with [ppw-type = "other"] * formal-rec-cap-other / 100)) / sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens]</metric>
+        <metric>ifelse-value (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens = 0) [0] [((sum [rec-amount] of recyclers with [ppw-type = "pet"] * (1 - formal-rec-cap-pet / 100)) + (sum [rec-amount] of recyclers with [ppw-type = "rigids"] * (1 - formal-rec-cap-rigids / 100)) + (sum [rec-amount] of recyclers with [ppw-type = "bags"] * (1 - formal-rec-cap-bags / 100)) + (sum [rec-amount] of recyclers with [ppw-type = "flex"] * (1 - formal-rec-cap-flex / 100)) + (sum [rec-amount] of recyclers with [ppw-type = "other"] * (1 - formal-rec-cap-other / 100))) / sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens]</metric>
+        <metric>ifelse-value (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens = 0) [0] [sum [lan-pet + lan-rigids + lan-bags + lan-flex + lan-other] of landfills / sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens]</metric>
+      </metrics>
+    </experiment>
+    <experiment name="Calibration" repetitions="30" sequentialRunOrder="true" runMetricsEveryStep="true">
+      <setup>setup</setup>
+      <go>go</go>
+      <runMetricsCondition>ticks = num-ticks</runMetricsCondition>
+      <metrics>
+        <metric>(sum [dis-rp-pet + dis-rp-rigids + dis-rp-bags + dis-rp-flex + dis-rp-other + dis-rs-pet + dis-rs-rigids + dis-rs-bags + dis-rs-flex + dis-rs-other + dis-formal-pet + dis-formal-rigids + dis-formal-bags + dis-formal-flex + dis-formal-other + dis-informal-pet + dis-informal-rigids + dis-informal-bags + dis-informal-flex + dis-informal-other] of citizens) / (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens)</metric>
+        <metric>(sum [dis-rp-pet + dis-rp-rigids + dis-rp-bags + dis-rp-flex + dis-rp-other + dis-rs-pet + dis-rs-rigids + dis-rs-bags + dis-rs-flex + dis-rs-other + dis-formal-pet + dis-formal-rigids + dis-formal-bags + dis-formal-flex + dis-formal-other] of citizens) / (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens)</metric>
+        <metric>(sum [dis-informal-pet + dis-informal-rigids + dis-informal-bags + dis-informal-flex + dis-informal-other] of citizens) / (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens)</metric>
+        <metric>(sum [col-pet + col-rigids + col-bags + col-flex + col-other] of (pickers with [picker-type = "formal"])) / (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens)</metric>
+        <metric>(sum [col-pet + col-rigids + col-bags + col-flex + col-other] of (pickers with [picker-type = "informal"])) / (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens)</metric>
+        <metric>(sum [agg-total] of (intermediaries with [int-type = "formal"])) / (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens)</metric>
+        <metric>(sum [agg-total] of (intermediaries with [int-type = "informal"])) / (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens)</metric>
+        <metric>(sum [rec-amount] of recyclers) / (sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens)</metric>
+      </metrics>
+    </experiment>
+    <experiment name="Policies" repetitions="10" sequentialRunOrder="true" runMetricsEveryStep="true">
+      <setup>setup</setup>
+      <go>go</go>
+      <runMetricsCondition><![CDATA[ticks mod 30 = 0 and sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens > 0]]></runMetricsCondition>
+      <metrics>
+        <metric>sum [gen-pet + gen-rigids + gen-bags + gen-flex + gen-other] of citizens</metric>
+        <metric>sum [dis-rp-pet + dis-rp-rigids + dis-rp-bags + dis-rp-flex + dis-rp-other + dis-rs-pet + dis-rs-rigids + dis-rs-bags + dis-rs-flex + dis-rs-other + dis-formal-pet + dis-formal-rigids + dis-formal-bags + dis-formal-flex + dis-formal-other] of citizens</metric>
+        <metric>sum [dis-informal-pet + dis-informal-rigids + dis-informal-bags + dis-informal-flex + dis-informal-other] of citizens</metric>
+        <metric>sum [col-pet + col-rigids + col-bags + col-flex + col-other] of pickers with [picker-type = "formal"]</metric>
+        <metric>sum [col-pet + col-rigids + col-bags + col-flex + col-other] of pickers with [picker-type = "informal"]</metric>
+        <metric>sum [agg-total] of intermediaries with [int-type = "formal"]</metric>
+        <metric>sum [agg-total] of intermediaries with [int-type = "informal"]</metric>
+        <metric>sum [rec-amount] of recyclers with [ppw-type = "pet"]</metric>
+        <metric>sum [rec-amount] of recyclers with [ppw-type = "rigids"]</metric>
+        <metric>sum [rec-amount] of recyclers with [ppw-type = "bags"]</metric>
+        <metric>sum [rec-amount] of recyclers with [ppw-type = "flex"]</metric>
+        <metric>sum [rec-amount] of recyclers with [ppw-type = "other"]</metric>
+      </metrics>
+    </experiment>
+    <experiment name="PPW fractions" repetitions="10" sequentialRunOrder="true" runMetricsEveryStep="true">
+      <setup>setup</setup>
+      <go>go</go>
+      <metrics>
+        <metric>sum [dis-rp-pet + dis-rs-pet + dis-formal-pet + dis-informal-pet] of citizens</metric>
+        <metric>sum [dis-rp-rigids + dis-rs-rigids + dis-formal-rigids + dis-informal-rigids] of citizens</metric>
+        <metric>sum [dis-rp-bags + dis-rs-bags + dis-formal-bags + dis-informal-bags] of citizens</metric>
+        <metric>sum [dis-rp-flex + dis-rs-flex + dis-formal-flex + dis-informal-flex] of citizens</metric>
+        <metric>sum [dis-rp-other + dis-rs-other + dis-formal-other + dis-informal-other] of citizens</metric>
+        <metric>sum [col-pet] of pickers</metric>
+        <metric>sum [col-rigids] of pickers</metric>
+        <metric>sum [col-bags] of pickers</metric>
+        <metric>sum [col-flex] of pickers</metric>
+        <metric>sum [col-other] of pickers</metric>
+        <metric>sum [agg-cum-pet] of intermediaries</metric>
+        <metric>sum [agg-cum-rigids] of intermediaries</metric>
+        <metric>sum [agg-cum-bags] of intermediaries</metric>
+        <metric>sum [agg-cum-flex] of intermediaries</metric>
+        <metric>sum [agg-cum-other] of intermediaries</metric>
+        <metric>sum [rec-amount] of recyclers with [ppw-type = "pet"]</metric>
+        <metric>sum [rec-amount] of recyclers with [ppw-type = "rigids"]</metric>
+        <metric>sum [rec-amount] of recyclers with [ppw-type = "bags"]</metric>
+        <metric>sum [rec-amount] of recyclers with [ppw-type = "flex"]</metric>
+        <metric>sum [rec-amount] of recyclers with [ppw-type = "other"]</metric>
+      </metrics>
+    </experiment>
+  </experiments>
+</model>
