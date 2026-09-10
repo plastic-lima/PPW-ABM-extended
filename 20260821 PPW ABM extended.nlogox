@@ -1,4 +1,4 @@
-[globals [current-num-citizens]
+globals [current-num-citizens]
 
 breed [citizens citizen]
 undirected-link-breed [social-links social-link]
